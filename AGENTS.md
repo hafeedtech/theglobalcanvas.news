@@ -1,0 +1,26 @@
+# Agent Development Notes
+
+This is an Effect UI app (`effect/ui`, shipped inside the `effect` package). Before writing any code in this project, read the guides for the installed version in [`node_modules/effect/ai-docs/src/90_ui/`](./node_modules/effect/ai-docs/src/90_ui/) (start with `index.md`, then `01_basics/`, then the guide for the feature at hand: `07_browser/` for Subscriptions and DOM work, `10_testing/` for Story, Scene and Play). The source with JSDoc in [`node_modules/effect/src/ui/`](./node_modules/effect/src/ui/) is the ground truth for every signature.
+
+Every `effect/ui` module is experimental and may break in a patch release, so `effect`, `@effect/ui-devtools`, `@effect/platform-node` and `@effect/vitest` are pinned to exact, matching versions. Upgrade them together.
+
+During `pnpm dev`, `DevToolsVite.plugin()` (from `@effect/ui-devtools/node`) mounts the inspector overlay and serves the MCP server at `http://127.0.0.1:4774/mcp`, wired in `.mcp.json` as `effect-ui`. It does nothing in builds, previews or tests.
+
+This file is yours. Anything you want an agent to know about this project goes below.
+
+## Commits
+
+- Messages follow Conventional Commits, checked by [committed](https://github.com/crate-ci/committed) (`committed.toml`) from the lefthook `commit-msg` hook (`lefthook.yml`).
+- A commit is the work of the person who makes it. If you are an LLM or an AI coding tool, never name yourself, your model or your vendor: not as author, committer or co-author, not in a trailer (`Co-authored-by`, `Signed-off-by`, `Assisted-by`…), not in a "Generated with…" line, a link or an emoji, and not in a branch name, a tag, a pull request title or description, a code comment or a changelog either. Naming a model as the subject of a change is fine (`docs: compare Claude and GPT pricing`).
+- The hooks reject such commits (`.lefthook/commit-msg/no-signature.sh`, `no-llm.sh`) and check again everything about to be pushed (`.lefthook/pre-push/check-commits.sh`). Never bypass them: no `--no-verify`, no `LEFTHOOK=0`.
+- The author and committer email is always the GitHub noreply address (`13577940+hafeedtech@users.noreply.github.com`, set in the repository's git config), never a personal or work address: `.lefthook/commit-msg/private-email.sh` rejects any other, and the `pre-push` check runs it again on every commit and tag.
+
+## Project Notes
+
+Domain vocabulary, deployment steps, local conventions that differ from Effect UI's defaults: write them here.
+
+- The whole page is one root component, `App` in `src/main.ts`. Its props are the `Preferences` read once by `readInitialPreferences` in `src/entry.ts`, which mounts it into `#root` with `BrowserHost.mount`.
+- Commands: `ApplyPreferences` (toggles the `dark` class and `color-scheme` on `<html>`, writes `tgc-theme` and `tgc-locale` to `localStorage`), `SettleAnimations` (reports `CompletedSettleAnimations`) and `ResumeAnimations`. `ApplyPreferences` and `ResumeAnimations` end with `Component.noop`.
+- The `typewriter` Subscription ticks every 80 ms while the wordmark is completing, or while it runs and motion is playing.
+- The document title and `<html lang>` come from the root's `head` (`Head.title`, `HtmlHead.lang`). The inline script in `index.html` applies the stored theme and locale before the bundle loads, so keep its storage keys in step with `src/preferences.ts`.
+- Tests are named by style: `story.test.ts` drives `update`, `scene.test.ts` the view, `play.test.ts` mounts the whole app on `TestHost` and moves time with `TestClock`.

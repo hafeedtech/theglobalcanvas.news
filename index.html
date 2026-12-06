@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>theglobalcanvas.news — News, orchestrated by AI</title>
+    <meta
+      name="description"
+      content="The Global Canvas — the world's news, orchestrated by AI. Coming soon. / L'actualité du monde, orchestrée par l'IA. Bientôt disponible."
+    />
+    <meta
+      name="theme-color"
+      content="#f5f6f8"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#07080b"
+      media="(prefers-color-scheme: dark)"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <script>
+      ;(() => {
+        try {
+          const stored = localStorage.getItem('tgc-theme')
+          const theme =
+            stored === 'dark' || stored === 'light'
+              ? stored
+              : matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+          document.documentElement.classList.toggle('dark', theme === 'dark')
+          document.documentElement.style.colorScheme = theme
+          const locale = localStorage.getItem('tgc-locale')
+          document.documentElement.lang =
+            locale === 'fr' || locale === 'en'
+              ? locale
+              : navigator.language.toLowerCase().startsWith('fr')
+                ? 'fr'
+                : 'en'
+        } catch {}
+      })()
+    </script>
+    <link href="/src/styles.css" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/entry.ts"></script>
+  </body>
+</html>

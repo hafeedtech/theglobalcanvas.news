@@ -1,0 +1,39 @@
+# theglobalcanvas.news
+
+Splash page for **theglobalcanvas.news**, a news site orchestrated by AI. Built with [Effect UI](https://effect.website) (`effect/ui`, the Elm-style component framework that ships inside the `effect` package), Vite and Tailwind CSS v4.
+
+## Features
+
+- Dark / light mode (defaults to the system preference, remembered in `localStorage`, no flash on load)
+- English / French (defaults to the browser language, remembered in `localStorage`)
+- Typewriter wordmark: click `theglobalcanvas.news_` to loop erase/type; click again to rewind
+- Pause / play button that eases animations back to rest instead of freezing them
+
+## Getting started
+
+```bash
+pnpm install
+pnpm dev
+```
+
+## Scripts
+
+| Command          | What it does                  |
+| ---------------- | ----------------------------- |
+| `pnpm dev`       | Dev server with hot reload    |
+| `pnpm build`     | Production build into `dist/` |
+| `pnpm preview`   | Serve the production build    |
+| `pnpm test`      | Story, Scene and Play tests   |
+| `pnpm typecheck` | TypeScript check              |
+| `pnpm lint`      | oxlint + Effect rules         |
+| `pnpm format`    | oxfmt                         |
+
+## Layout
+
+- `src/main.ts`: the `App` root component: Model, Messages, Commands, update, subscriptions, head, view
+- `src/i18n.ts`: all EN / FR copy
+- `src/preferences.ts`: theme and locale, read and persisted
+- `src/typewriter.ts`: pure typewriter state machine for the wordmark
+- `src/motion.ts`: settles and rewinds CSS animations on pause / play (Web Animations API)
+- `src/styles.css`: theme tokens (light and dark) and keyframes
+- `src/entry.ts`: reads the preferences and mounts `App` with `BrowserHost.mount`
