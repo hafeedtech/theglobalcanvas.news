@@ -50,3 +50,16 @@ In `apps/web/`:
 - `src/motion.ts`: settles and rewinds CSS animations on pause / play (Web Animations API)
 - `src/styles.css`: theme tokens (light and dark) and keyframes
 - `src/entry.ts`: reads the preferences and mounts `App` with `BrowserHost.mount`
+
+## License
+
+Copyright © 2026 Hafid HAFIDI.
+
+The source code of this repository is free software, under the
+[GNU Affero General Public License, version 3](./LICENSE) (`AGPL-3.0-only`).
+You may use, study, share and modify it. In return, whatever you distribute,
+and any modified version you run as a website for others, stays under the same
+license, with its source code offered to its users.
+
+The license covers the code. It gives no right to the name theglobalcanvas.news or to its
+logo as a brand.
