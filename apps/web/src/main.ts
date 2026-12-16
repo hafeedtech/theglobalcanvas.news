@@ -314,23 +314,27 @@ const Footer = (h: H, model: AppModel, t: Copy) =>
     )
     .children(
       MotionToggle(h, model, t),
-      // On a phone the link takes its own line, under the copyright notice;
-      // from 640px up the two sit on one line, with a dot between them.
-      h.p
-        .class('flex flex-col items-end gap-1 text-right sm:block')
-        .children(
-          h.span(`© 2026 theglobalcanvas.news · ${t.rights}`),
-          h.span
-            .attr('aria-hidden', 'true')
-            .class('hidden sm:inline')
-            .children(' · '),
-          h.a
-            .attr('href', SOURCE_CODE_URL)
-            .class(
-              'whitespace-nowrap underline underline-offset-4 transition-colors hover:text-ink',
-            )
-            .children(t.sourceCode),
-        ),
+      // Up to 768px the link takes its own line, under the copyright notice;
+      // from there the two sit on one line, with a dot between them. Not from
+      // 640px: the line needs 537px in French, more than is left next to the
+      // pause button, which also widens when it shows its label.
+      h.p.class('flex flex-col items-end gap-1 text-right md:block').children(
+        h.span(`© 2026 theglobalcanvas.news · ${t.rights}`),
+        h.span
+          .attr('aria-hidden', 'true')
+          .class('hidden md:inline')
+          .children(' · '),
+        h.a
+          .attr('href', SOURCE_CODE_URL)
+          .class(
+            // Under 768px, where the link has its own line, the padding makes
+            // it 24px tall to the touch; the negative margin keeps the footer
+            // as tall as before. From 768px it is inline, 22px tall, with
+            // nothing else within 80px.
+            '-my-1 py-1 whitespace-nowrap underline underline-offset-4 transition-colors hover:text-ink',
+          )
+          .children(t.sourceCode),
+      ),
     )
 
 // COMPONENT
