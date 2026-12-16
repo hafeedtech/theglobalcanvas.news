@@ -10,6 +10,7 @@ export type Copy = Readonly<{
   switchToDark: string
   switchToLight: string
   rights: string
+  sourceCode: string
   pauseAnimations: string
   playAnimations: string
   pauseShort: string
@@ -30,6 +31,7 @@ export const copy: Readonly<Record<Locale, Copy>> = {
     switchToDark: 'Switch to dark mode',
     switchToLight: 'Switch to light mode',
     rights: 'All rights reserved.',
+    sourceCode: 'Source code',
     pauseAnimations: 'Pause animations',
     playAnimations: 'Play animations',
     pauseShort: 'Pause',
@@ -52,6 +54,7 @@ export const copy: Readonly<Record<Locale, Copy>> = {
     switchToDark: 'Passer en mode sombre',
     switchToLight: 'Passer en mode clair',
     rights: 'Tous droits réservés.',
+    sourceCode: 'Code source',
     pauseAnimations: 'Mettre les animations en pause',
     playAnimations: 'Lancer les animations',
     pauseShort: 'Pause',

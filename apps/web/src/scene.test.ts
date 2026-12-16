@@ -55,6 +55,24 @@ describe('view', () => {
     }),
   )
 
+  it.effect('the footer links to the source code, in the chosen language', () =>
+    Effect.gen(function* () {
+      const s = yield* sceneFrom(initialModel)
+      s.expect(HtmlLocator.role('link', { name: 'Source code' }))
+        .toHaveAttribute(
+          'href',
+          'https://github.com/hafeedtech/theglobalcanvas.news',
+        )
+        .click(button('FR'))
+        .resolve(ApplyPreferences, Component.noop)
+        .expect(HtmlLocator.role('link', { name: 'Code source' }))
+        .toHaveAttribute(
+          'href',
+          'https://github.com/hafeedtech/theglobalcanvas.news',
+        )
+    }),
+  )
+
   it.effect('toggling the theme flips the toggle label', () =>
     Effect.gen(function* () {
       const s = yield* sceneFrom(initialModel)

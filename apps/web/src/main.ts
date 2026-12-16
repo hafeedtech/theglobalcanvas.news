@@ -303,6 +303,10 @@ const Hero = (h: H, model: AppModel, t: Copy) =>
       Pillars(h, t),
     )
 
+// The public repository of the site. Its code is under the AGPL, which wants
+// whoever uses the site to be offered its source: hence a link on the page.
+const SOURCE_CODE_URL = 'https://github.com/hafeedtech/theglobalcanvas.news'
+
 const Footer = (h: H, model: AppModel, t: Copy) =>
   h.footer
     .class(
@@ -310,9 +314,23 @@ const Footer = (h: H, model: AppModel, t: Copy) =>
     )
     .children(
       MotionToggle(h, model, t),
-      h.span
-        .class('text-right')
-        .children(`© 2026 theglobalcanvas.news · ${t.rights}`),
+      // On a phone the link takes its own line, under the copyright notice;
+      // from 640px up the two sit on one line, with a dot between them.
+      h.p
+        .class('flex flex-col items-end gap-1 text-right sm:block')
+        .children(
+          h.span(`© 2026 theglobalcanvas.news · ${t.rights}`),
+          h.span
+            .attr('aria-hidden', 'true')
+            .class('hidden sm:inline')
+            .children(' · '),
+          h.a
+            .attr('href', SOURCE_CODE_URL)
+            .class(
+              'whitespace-nowrap underline underline-offset-4 transition-colors hover:text-ink',
+            )
+            .children(t.sourceCode),
+        ),
     )
 
 // COMPONENT
