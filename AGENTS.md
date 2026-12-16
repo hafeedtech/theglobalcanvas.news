@@ -1,12 +1,24 @@
 # Agent Development Notes
 
-This is an Effect UI app (`effect/ui`, shipped inside the `effect` package). Before writing any code in this project, read the guides for the installed version in [`node_modules/effect/ai-docs/src/90_ui/`](./node_modules/effect/ai-docs/src/90_ui/) (start with `index.md`, then `01_basics/`, then the guide for the feature at hand: `07_browser/` for Subscriptions and DOM work, `10_testing/` for Story, Scene and Play). The source with JSDoc in [`node_modules/effect/src/ui/`](./node_modules/effect/src/ui/) is the ground truth for every signature.
+This repository is a [moon](https://moonrepo.dev) monorepo (see [Monorepo](#monorepo)). Its one project, `web` (`apps/web`), is an Effect UI app (`effect/ui`, shipped inside the `effect` package). Before writing any code in this project, read the guides for the installed version in [`apps/web/node_modules/effect/ai-docs/src/90_ui/`](./apps/web/node_modules/effect/ai-docs/src/90_ui/) (start with `index.md`, then `01_basics/`, then the guide for the feature at hand: `07_browser/` for Subscriptions and DOM work, `10_testing/` for Story, Scene and Play). The source with JSDoc in [`apps/web/node_modules/effect/src/ui/`](./apps/web/node_modules/effect/src/ui/) is the ground truth for every signature.
 
 Every `effect/ui` module is experimental and may break in a patch release, so `effect`, `@effect/ui-devtools`, `@effect/platform-node` and `@effect/vitest` are pinned to exact, matching versions. Upgrade them together.
 
 During `pnpm dev`, `DevToolsVite.plugin()` (from `@effect/ui-devtools/node`) mounts the inspector overlay and serves the MCP server at `http://127.0.0.1:4774/mcp`, wired in `.mcp.json` as `effect-ui`. It does nothing in builds, previews or tests.
 
 This file is yours. Anything you want an agent to know about this project goes below.
+
+## Monorepo
+
+- A moon workspace (`.moon/workspace.yml`; `@moonrepo/cli`, pinned in the root `package.json`) on top of a pnpm workspace (`pnpm-workspace.yaml`). A project is a folder of `apps/` or `packages/` that has a `package.json` and a `moon.yml`; its id is the name of the folder. Today there is one, `web` (`apps/web`): the site.
+- The root keeps what belongs to the whole repository: the moon and pnpm workspaces, the git hooks (`lefthook.yml`, `.lefthook/`, `committed.toml`), the formatter (`.oxfmtrc.json`), the dev container, and `wrangler.jsonc` (see Deployment below: Cloudflare builds and deploys from the root).
+- Tasks are written in the `moon.yml` of their project, not as `package.json` scripts. The root scripts are shortcuts: `pnpm dev`, `pnpm build`, `pnpm preview`, `pnpm typecheck`, `pnpm test` and `pnpm lint` run `moon run web:<task>`. `pnpm format` runs oxfmt on the whole repository.
+- moon does not rerun a task whose inputs have not changed (cache in `.moon/cache`, not committed); `moon run web:build --force` reruns it. A task that reads a new file needs that file in its `inputs`, or a change to it will not rerun the task.
+- No moon toolchain is configured (no `.moon/toolchains.yml`), on purpose: moon downloads each toolchain plugin from GitHub when it starts, and the Cloudflare build must not depend on that. Without any, the build makes no request of its own. What follows from it:
+  - a task calls its binaries by path (`node_modules/.bin/vite`), since nothing puts them on the `PATH`. Not through `pnpm exec`: on a machine with proto, moon puts proto's shims first on the `PATH`, and its pnpm shim refuses to run until proto has installed the version of `packageManager` itself;
+  - moon does not install the dependencies: run `pnpm install` yourself after a pull;
+  - moon does not read the `package.json` files: a project that uses another one declares it twice, as a `workspace:*` dependency and in `dependsOn` (`moon.yml`).
+- To add a project: its folder under `apps/` or `packages/`, a `package.json`, a `moon.yml`, then `pnpm install`. In the dev container, a project also needs its own `node_modules` volume (`.devcontainer/devcontainer.json`).
 
 ## Commits
 
@@ -19,13 +31,15 @@ This file is yours. Anything you want an agent to know about this project goes b
 
 Domain vocabulary, deployment steps, local conventions that differ from Effect UI's defaults: write them here.
 
+- Unless said otherwise, the paths of these notes start at `apps/web/` (the moon project `web`): `src/main.ts` is `apps/web/src/main.ts`. At the root of the repository: `wrangler.jsonc`, `.oxfmtrc.json`, `pnpm-workspace.yaml`, `.moon/` and the hooks.
 - The whole page is one root component, `App` in `src/main.ts`. Its props are the `Preferences` read once by `readInitialPreferences` in `src/entry.ts`, which mounts it into `#root` with `BrowserHost.mount`.
 - Commands: `ApplyPreferences` (toggles the `dark` class and `color-scheme` on `<html>`, writes `tgc-theme` and `tgc-locale` to `localStorage`), `SettleAnimations` (reports `CompletedSettleAnimations`) and `ResumeAnimations`. `ApplyPreferences` and `ResumeAnimations` end with `Component.noop`.
 - The `typewriter` Subscription ticks every 80 ms while the wordmark is completing, or while it runs and motion is playing.
 - The document title and `<html lang>` come from the root's `head` (`Head.title`, `HtmlHead.lang`). The inline script in `index.html` applies the stored theme and locale before the bundle loads, so keep its storage keys in step with `src/preferences.ts`.
 - Tests are named by style: `story.test.ts` drives `update`, `scene.test.ts` the view, `play.test.ts` mounts the whole app on `TestHost` and moves time with `TestClock`.
-- Deployment: Cloudflare (free plan), as a Worker with no server code that serves the static files of `dist/` (`wrangler.jsonc`).
+- Deployment: Cloudflare (free plan), as a Worker with no server code that serves the static files of `apps/web/dist/` (`wrangler.jsonc`, at the root of the repository).
   - The GitHub repository is connected to the Worker (Workers Builds): every push to `main` runs `pnpm build` then `npx wrangler deploy`, and every other branch gets a preview URL. No Cloudflare secret lives in the repository or on the machine.
+  - Cloudflare runs both commands at the root of the repository (its « Root directory » setting is `/`). That is why the root `package.json` keeps a `build` script (`moon run web:build`) and wrangler in its dev dependencies, and why `wrangler.jsonc` stays next to it, with `assets.directory` pointing into `apps/web`. Moving one of the three means changing that setting in the dashboard, and the Worker's `name` must stay the one of the dashboard.
   - The domain is a Custom Domain of the Worker (`routes`): Cloudflare manages its DNS record and certificate. `www` redirects to the apex through a dashboard redirect rule. There is a single page, so any other URL gets a plain 404.
-  - Versions are pinned so the Cloudflare build matches the local one: pnpm through `packageManager` (`package.json`; without it Cloudflare uses pnpm 9, which rejects a `pnpm-workspace.yaml` that has no `packages` list), wrangler as a dev dependency (`npx` picks the one in `node_modules`). The install scripts of `esbuild` and `workerd` (wrangler's dependencies) are allowed in `allowBuilds` (`pnpm-workspace.yaml`): an unlisted script makes `pnpm install` fail.
-  - Check the configuration without publishing: `pnpm build && pnpm wrangler deploy --dry-run`. Do not add a `deploy` script: `pnpm deploy` is a pnpm command and would not run it.
+  - Versions are pinned so the Cloudflare build matches the local one: pnpm through `packageManager` (root `package.json`; without it Cloudflare uses pnpm 9), moon and wrangler as dev dependencies of the root (`npx` picks the one in `node_modules`). Node is not pinned: Cloudflare uses its default version (24 today). The install scripts of `esbuild` and `workerd` (wrangler's dependencies) are allowed in `allowBuilds` (`pnpm-workspace.yaml`): an unlisted script makes `pnpm install` fail.
+  - Check the configuration without publishing, at the root: `pnpm build && pnpm wrangler deploy --dry-run`. Do not add a `deploy` script: `pnpm deploy` is a pnpm command and would not run it.

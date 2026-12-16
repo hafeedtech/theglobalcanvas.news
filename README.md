@@ -1,6 +1,17 @@
 # theglobalcanvas.news
 
-Splash page for **theglobalcanvas.news**, a news site orchestrated by AI. Built with [Effect UI](https://effect.website) (`effect/ui`, the Elm-style component framework that ships inside the `effect` package), Vite and Tailwind CSS v4.
+Splash page for **theglobalcanvas.news**, a news site orchestrated by AI. Built with [Effect UI](https://effect.website) (`effect/ui`, the Elm-style component framework that ships inside the `effect` package), Vite and Tailwind CSS v4, in a [moon](https://moonrepo.dev) monorepo.
+
+```text
+apps/web/        the site (moon project `web`)
+packages/        shared packages, when there are some
+.moon/           moon workspace
+wrangler.jsonc   Cloudflare Worker serving apps/web/dist
+```
+
+Tasks live in each project's `moon.yml`. The scripts of the root
+`package.json` are shortcuts: `pnpm build` runs `moon run web:build`. moon
+skips a task whose inputs have not changed.
 
 ## Features
 
@@ -18,17 +29,19 @@ pnpm dev
 
 ## Scripts
 
-| Command          | What it does                  |
-| ---------------- | ----------------------------- |
-| `pnpm dev`       | Dev server with hot reload    |
-| `pnpm build`     | Production build into `dist/` |
-| `pnpm preview`   | Serve the production build    |
-| `pnpm test`      | Story, Scene and Play tests   |
-| `pnpm typecheck` | TypeScript check              |
-| `pnpm lint`      | oxlint + Effect rules         |
-| `pnpm format`    | oxfmt                         |
+| Command          | What it does                           |
+| ---------------- | -------------------------------------- |
+| `pnpm dev`       | Dev server with hot reload             |
+| `pnpm build`     | Production build into `apps/web/dist/` |
+| `pnpm preview`   | Serve the production build             |
+| `pnpm test`      | Story, Scene and Play tests            |
+| `pnpm typecheck` | TypeScript check                       |
+| `pnpm lint`      | oxlint + Effect rules                  |
+| `pnpm format`    | oxfmt                                  |
 
 ## Layout
+
+In `apps/web/`:
 
 - `src/main.ts`: the `App` root component: Model, Messages, Commands, update, subscriptions, head, view
 - `src/i18n.ts`: all EN / FR copy
