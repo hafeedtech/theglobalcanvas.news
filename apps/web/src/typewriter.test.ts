@@ -1,50 +1,61 @@
-import { Array } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import {
   BRAND,
   Typewriter,
-  complete,
-  isRunning,
+  interval,
+  reverse,
   start,
   step,
+  stepSplash,
   visibleLength,
 } from './typewriter'
-
-const runSteps = (typewriter: Typewriter, count: number): Typewriter =>
-  Array.reduce(
-    Array.makeBy(count, () => undefined),
-    typewriter,
-    current => step(current),
-  )
-
-describe('typewriter', () => {
-  test('Idle shows the full brand and is not running', () => {
-    const idle = Typewriter.Idle()
-    expect(visibleLength(idle)).toBe(BRAND.length)
-    expect(isRunning(idle)).toBe(false)
-    expect(step(idle)).toEqual(idle)
-  })
-
-  test('erases the brand down to nothing', () => {
-    expect(visibleLength(runSteps(start(), BRAND.length))).toBe(0)
-  })
-
-  test('loops: erases, holds, types back to the full brand', () => {
-    const lengths = Array.makeBy(200, index =>
-      visibleLength(runSteps(start(), index)),
+describe('animation du logo', () => {
+  test('le nom complet reste lisible plus longtemps que la frappe et l’effacement', () => {
+    expect(visibleLength(Typewriter.Idle())).toBe(BRAND.length)
+    expect(interval(Typewriter.Idle())).toBeGreaterThan(
+      BRAND.length * interval(start()),
     )
-    expect(lengths).toContain(0)
-    expect(lengths.slice(BRAND.length + 1)).toContain(BRAND.length)
-    expect(Math.max(...lengths)).toBe(BRAND.length)
-    expect(Math.min(...lengths)).toBe(0)
+    expect(interval(Typewriter.Erasing({ length: 1 }))).toBeLessThan(
+      interval(start()),
+    )
   })
-
-  test('complete types forward to the full brand, then goes Idle', () => {
-    const completing = complete(Typewriter.Erasing({ length: 3 }))
-    expect(isRunning(completing)).toBe(true)
-    const settled = runSteps(completing, BRAND.length)
-    expect(settled).toEqual(Typewriter.Idle())
-    expect(visibleLength(settled)).toBe(BRAND.length)
+  test('efface, marque une pause, puis retape le nom sans sauter de lettre à chaque cycle', () => {
+    let state: Typewriter = Typewriter.Idle()
+    for (let n = 0; n < 3; n++) {
+      for (let i = BRAND.length; i > 0; i--) {
+        expect(visibleLength(state)).toBe(i)
+        state = step(state)
+      }
+      expect(state._tag).toBe('Empty')
+      for (let i = 0; i < BRAND.length; i++) {
+        expect(visibleLength(state)).toBe(i)
+        state = step(state)
+      }
+      expect(state).toEqual(Typewriter.Idle())
+    }
+  })
+  test('inverse le sens au clic sans saut de position', () => {
+    const click = reverse(Typewriter.Idle())
+    expect(click).toEqual(Typewriter.Erasing({ length: BRAND.length - 1 }))
+    expect(reverse(Typewriter.Erasing({ length: 9 }))).toEqual(
+      Typewriter.Typing({ length: 10 }),
+    )
+    expect(reverse(Typewriter.Typing({ length: 10 }))).toEqual(
+      Typewriter.Erasing({ length: 9 }),
+    )
+  })
+  test('termine l’introduction après une seule frappe', () => {
+    let state: Typewriter = start()
+    for (let i = 0; i < BRAND.length; i++) {
+      expect(visibleLength(state)).toBe(i)
+      state = stepSplash(state)
+    }
+    expect(state._tag).toBe('Holding')
+    for (let i = 0; i < 20; i++) {
+      expect(visibleLength(state)).toBe(BRAND.length)
+      state = stepSplash(state)
+    }
+    expect(state).toEqual(Typewriter.Idle())
   })
 })

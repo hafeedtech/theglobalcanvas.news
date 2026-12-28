@@ -5,7 +5,8 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "dependencies": {
-    "effect": "4.2.0"
+    "effect": "4.2.0",
+    "motion": "15.0.3"
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",

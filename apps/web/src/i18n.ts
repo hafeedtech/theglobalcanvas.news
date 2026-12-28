@@ -1,65 +1,73 @@
-import type { Locale } from './preferences'
+import { Schema } from 'effect'
 
-export type Copy = Readonly<{
-  documentTitle: string
-  headlineLead: string
-  headlineEmphasis: string
-  pitch: string
-  pillars: ReadonlyArray<string>
-  languageLabel: string
-  switchToDark: string
-  switchToLight: string
-  rights: string
-  sourceCode: string
-  pauseAnimations: string
-  playAnimations: string
-  pauseShort: string
-  playShort: string
-  playBrandAnimation: string
-  stopBrandAnimation: string
-}>
+import { standardSections } from './domain'
+import { isBundled } from './languages'
+import { captions } from './messages'
 
-export const copy: Readonly<Record<Locale, Copy>> = {
-  en: {
-    documentTitle: 'theglobalcanvas.news — News, orchestrated by AI',
-    headlineLead: 'The world’s news,',
-    headlineEmphasis: 'orchestrated by AI.',
-    pitch:
-      'A new kind of newsroom: AI gathers, cross-checks and composes the day’s stories from sources across the globe, so you can see the whole picture.',
-    pillars: ['Curated by AI', 'Checked by humans', 'Told from every angle'],
-    languageLabel: 'Language',
-    switchToDark: 'Switch to dark mode',
-    switchToLight: 'Switch to light mode',
-    rights: 'All rights reserved.',
-    sourceCode: 'Source code',
-    pauseAnimations: 'Pause animations',
-    playAnimations: 'Play animations',
-    pauseShort: 'Pause',
-    playShort: 'Play',
-    playBrandAnimation: 'theglobalcanvas.news: start typing animation',
-    stopBrandAnimation: 'theglobalcanvas.news: stop typing animation',
-  },
-  fr: {
-    documentTitle: 'theglobalcanvas.news — L’actualité orchestrée par l’IA',
-    headlineLead: 'L’actualité du monde,',
-    headlineEmphasis: 'orchestrée par l’IA.',
-    pitch:
-      'Une rédaction d’un nouveau genre : l’IA collecte, recoupe et compose les sujets du jour à partir de sources du monde entier, pour vous offrir une vue d’ensemble.',
-    pillars: [
-      'Sélectionné par l’IA',
-      'Vérifié par des humains',
-      'Raconté sous tous les angles',
-    ],
-    languageLabel: 'Langue',
-    switchToDark: 'Passer en mode sombre',
-    switchToLight: 'Passer en mode clair',
-    rights: 'Tous droits réservés.',
-    sourceCode: 'Code source',
-    pauseAnimations: 'Mettre les animations en pause',
-    playAnimations: 'Lancer les animations',
-    pauseShort: 'Pause',
-    playShort: 'Lecture',
-    playBrandAnimation: 'theglobalcanvas.news : lancer l’animation d’écriture',
-    stopBrandAnimation: 'theglobalcanvas.news : arrêter l’animation d’écriture',
-  },
+export const Dictionary = Schema.Record(Schema.String, Schema.String)
+export type Dictionary = typeof Dictionary.Type
+export const Dictionaries = Schema.Record(Schema.String, Dictionary)
+export type Dictionaries = typeof Dictionaries.Type
+export type Translate = (key: string, ...args: (string | number)[]) => string
+
+// The app controls credentials, notices, destructive actions and the controls
+// for navigation, the globe, the full-screen introduction and removing a translation.
+const reserved =
+  /Clé|API|Fournisseur|Service|Modèle|Adresse|Frais|Compte|Définitiv|Supprimer|Effacer|Esprit critique|Relecture|Stockage|autre onglet|Interface|Données du site|Langue|Annuler|Arrêter|Demande|Provenance|Code source|paramètres|cette copie|traduire une copie|importé|anglais|traduction automatique|l’introduction|le globe|Fil d’Ariane|Archives de cette édition/iu
+export const interfaceKeys = Object.keys(captions).filter(
+  key => !reserved.test(key),
+)
+
+export function translator(
+  language: string,
+  dictionaries?: Dictionaries,
+): Translate {
+  const index = language === 'es' ? 1 : language === 'ar' ? 2 : 0
+  const custom = isBundled(language) ? undefined : dictionaries?.[language]
+  return (key, ...args) => {
+    const refusal =
+      /^Le service a refusé la demande \((\d{3})\)\. Vérifiez le modèle et son adresse\.$/.exec(
+        key,
+      )
+    if (refusal) {
+      key =
+        'Le service a refusé la demande ({0}). Vérifiez le modèle et son adresse.'
+      args = [refusal[1]!]
+    }
+    if (language === 'ar' && typeof args[0] === 'number') {
+      const n = args[0]
+      if (key === '{0} source' || key === '{0} sources')
+        return n === 1
+          ? 'مصدر واحد'
+          : n === 2
+            ? 'مصدران'
+            : n >= 3 && n <= 10
+              ? n + ' مصادر'
+              : n + ' مصدرًا'
+      if (key === '{0} min de lecture')
+        return n === 1
+          ? 'دقيقة للقراءة'
+          : n === 2
+            ? 'دقيقتان للقراءة'
+            : n <= 10
+              ? n + ' دقائق للقراءة'
+              : n + ' دقيقة للقراءة'
+    }
+    const entry = Object.hasOwn(captions, key) ? captions[key] : undefined
+    const value =
+      language === 'fr'
+        ? key
+        : custom && Object.hasOwn(custom, key) && !reserved.test(key)
+          ? custom[key]!
+          : (entry?.[index] ?? key)
+    return args.length
+      ? value.replace(/\{(\d+)\}/g, (_, n: string) =>
+          String(args[Number(n)] ?? ''),
+        )
+      : value
+  }
 }
+export const sectionLabel = (t: Translate, section: string) =>
+  standardSections.includes(section) ? t(section) : section
+export const editionLabel = (t: Translate, name: string) =>
+  name === 'Édition découverte' || name === 'Mon journal' ? t(name) : name

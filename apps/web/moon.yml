@@ -5,7 +5,7 @@ stack: 'frontend'
 
 project:
   title: 'theglobalcanvas.news'
-  description: 'The theglobalcanvas.news splash page, an Effect UI application.'
+  description: 'A personal newspaper built in the browser with Effect UI.'
 
 fileGroups:
   sources:

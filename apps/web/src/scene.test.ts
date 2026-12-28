@@ -1,98 +1,99 @@
 import { Effect } from 'effect'
-import { Component } from 'effect/ui'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
 
 import { describe, it } from '@effect/vitest'
 
-import {
-  App,
-  AppMessage,
-  type AppModel,
-  ApplyPreferences,
-  ResumeAnimations,
-  SettleAnimations,
-} from './main'
-import type { Preferences } from './preferences'
-import { Typewriter } from './typewriter'
-
-const preferences: Preferences = { theme: 'light', locale: 'en' }
-
-const initialModel: AppModel = {
-  theme: 'light',
-  locale: 'en',
-  motion: 'playing',
-  typewriter: Typewriter.Idle(),
+import { testLibrary } from './fixtures'
+import { App } from './main'
+import { Routes } from './routes'
+import { active } from './state'
+import { caution } from './ui'
+const today = '2026-01-01'
+const props = {
+  route: Routes.home(),
+  today,
+  library: testLibrary(today),
+  warning: '',
 }
-
-const sceneFrom = (model: AppModel) =>
-  HtmlScene.make(App, preferences).pipe(Effect.map(s => s.given(model)))
-
-const button = (name: string) => HtmlLocator.role('button', { name })
-
-describe('view', () => {
-  it.effect('renders the English splash by default', () =>
+const link = (name: string) => HtmlLocator.role('link', { name })
+describe('lecture', () => {
+  it.effect(
+    'ouvre la une et présente les rubriques et favoris comme des liens',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(App, props)
+        s.expect(Locator.tag('article'))
+          .toHaveCount(6)
+          .expect(link('Monde'))
+          .toExist()
+          .expect(link('Favoris'))
+          .toExist()
+        const section = yield* HtmlScene.make(App, {
+          ...props,
+          route: Routes.section({ params: { id: 1 } }),
+        })
+        section
+          .expect(Locator.tag('article'))
+          .toHaveCount(1)
+          .expect(Locator.text(caution))
+          .toHaveCount(0)
+        const saved = yield* HtmlScene.make(App, {
+          ...props,
+          route: Routes.saved(),
+        })
+        saved.expect(Locator.text('Aucun favori pour le moment')).toExist()
+      }),
+  )
+  it.effect('réserve le rappel de vigilance à la page Sources et méthode', () =>
     Effect.gen(function* () {
-      const s = yield* sceneFrom(initialModel)
-      s.expect(HtmlLocator.role('heading', { name: 'theglobalcanvas.news' }))
-        .toExist()
-        .expect(Locator.text('orchestrated by AI.', { exact: true }))
-        .toExist()
-        .expect(button('Switch to dark mode'))
-        .toExist()
+      for (const route of [
+        Routes.home(),
+        Routes.discovery(),
+        Routes.saved(),
+        Routes.reader({ params: { id: 1 } }),
+        Routes.custom(),
+        Routes.generate(),
+        Routes.sources(),
+        Routes.info(),
+      ]) {
+        const scene = yield* HtmlScene.make(App, { ...props, route })
+        scene
+          .expect(Locator.text(caution))
+          .toHaveCount(route._tag === 'info' ? 1 : 0)
+      }
     }),
   )
-
-  it.effect('selecting FR translates the page', () =>
+  it.effect('ouvre un article et retrouve ses liens', () =>
     Effect.gen(function* () {
-      const s = yield* sceneFrom(initialModel)
-      s.click(button('FR'))
-        .resolve(ApplyPreferences, Component.noop)
-        .expect(Locator.text('orchestrée par l’IA.', { exact: true }))
+      const s = yield* HtmlScene.make(App, {
+        ...props,
+        route: Routes.reader({ params: { id: 1 } }),
+      })
+      const a = active(props.library).articles[0]!
+      s.expect(Locator.text(a.title))
         .toExist()
-        .expect(button('Passer en mode sombre'))
-        .toExist()
+        .expect(Locator.tag('dialog'))
+        .toHaveCount(0)
+        .expect(Locator.tag('blockquote'))
+        .toHaveCount(a.paragraphs.length)
     }),
   )
-
-  it.effect('the footer links to the source code, in the chosen language', () =>
+  it.effect('donne un accès direct à la sélection des sources', () =>
     Effect.gen(function* () {
-      const s = yield* sceneFrom(initialModel)
-      s.expect(HtmlLocator.role('link', { name: 'Source code' }))
-        .toHaveAttribute(
-          'href',
-          'https://github.com/hafeedtech/theglobalcanvas.news',
+      const s = yield* HtmlScene.make(App, {
+        ...props,
+        route: Routes.generate(),
+      })
+      s.expect(link('Choisir les sources')).toExist()
+      const sources = yield* HtmlScene.make(App, {
+        ...props,
+        route: Routes.sources(),
+      })
+      sources
+        .expect(
+          HtmlLocator.role('button', { name: 'Charger les derniers titres' }),
         )
-        .click(button('FR'))
-        .resolve(ApplyPreferences, Component.noop)
-        .expect(HtmlLocator.role('link', { name: 'Code source' }))
-        .toHaveAttribute(
-          'href',
-          'https://github.com/hafeedtech/theglobalcanvas.news',
-        )
-    }),
-  )
-
-  it.effect('toggling the theme flips the toggle label', () =>
-    Effect.gen(function* () {
-      const s = yield* sceneFrom(initialModel)
-      s.click(button('Switch to dark mode'))
-        .resolve(ApplyPreferences, Component.noop)
-        .expect(button('Switch to light mode'))
-        .toExist()
-    }),
-  )
-
-  it.effect('the pause button stops and resumes animations', () =>
-    Effect.gen(function* () {
-      const s = yield* sceneFrom(initialModel)
-      s.click(button('Pause animations'))
-        .resolve(SettleAnimations, AppMessage.CompletedSettleAnimations())
-        .expect(button('Play animations'))
-        .toExist()
-        .click(button('Play animations'))
-        .resolve(ResumeAnimations, Component.noop)
-        .expect(button('Pause animations'))
         .toExist()
     }),
   )

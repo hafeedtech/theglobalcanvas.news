@@ -1,123 +1,195 @@
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 import { TestClock } from 'effect/testing'
-import { HtmlHead } from 'effect/ui/html'
-import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
+import { Router } from 'effect/ui'
+import { HtmlFiles } from 'effect/ui/html'
+import { HtmlLocator, HtmlPlay, TestFiles } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { beforeEach, expect, layer } from '@effect/vitest'
 
+import { importEdition, restore } from './domain'
+import { testLibrary } from './fixtures'
+import { Spin } from './globe'
 import { App } from './main'
-import { BRAND, Typewriter } from './typewriter'
-
-const brandButton = (name: string) => HtmlLocator.role('button', { name })
-
-beforeEach(() => {
-  window.localStorage.clear()
-  window.document.documentElement.className = ''
-})
-
-layer(TestHost.layer(), { buildPerTest: true })('App', it => {
-  it.effect('mounts the splash page and applies the preferences', () =>
+import { Routes } from './routes'
+import { active, initialLibrary } from './state'
+import { BRAND, Typewriter, interval } from './typewriter'
+const today = '2026-01-01'
+const props = {
+  route: Routes.home(),
+  today,
+  library: testLibrary(today),
+  warning: '',
+}
+const button = (name: string) => HtmlLocator.role('button', { name })
+beforeEach(() => localStorage.clear())
+layer(
+  Layer.mergeAll(
+    TestHost.layer(),
+    TestFiles.layer,
+    Router.memory({ routes: Routes, url: Routes.home.href() }),
+  ),
+  { buildPerTest: true },
+)('journal', it => {
+  it.effect(
+    'synchronise les deux logos et les clics sur une seule horloge',
+    () =>
+      Effect.gen(function* () {
+        const p = yield* HtmlPlay.make(App, props)
+        const header = HtmlLocator.role('link', { name: 'La une · ' + BRAND })
+        const footer = HtmlLocator.role('link', {
+          name: 'Retour à la une · ' + BRAND,
+        })
+        const expectBoth = (length: number) =>
+          Effect.gen(function* () {
+            const text = '\u200b' + BRAND.slice(0, length)
+            yield* p.expect(header).toHaveText(text)
+            yield* p.expect(footer).toHaveText(text)
+          })
+        yield* p.expect(Locator.className('wordmark')).toHaveCount(2)
+        yield* expectBoth(BRAND.length)
+        yield* TestClock.adjust(interval(Typewriter.Idle()))
+        yield* expectBoth(BRAND.length - 1)
+        yield* TestClock.adjust(
+          interval(Typewriter.Erasing({ length: BRAND.length - 1 })),
+        )
+        yield* expectBoth(BRAND.length - 2)
+        yield* p.click(footer)
+        yield* expectBoth(BRAND.length - 1)
+        yield* p.click(header)
+        yield* expectBoth(BRAND.length - 2)
+        yield* p.click(button('Suspendre les animations'))
+        yield* TestClock.adjust('6 seconds')
+        yield* expectBoth(BRAND.length)
+      }),
+  )
+  it.effect(
+    'rejoue la frappe puis revient au journal et respecte la pause',
+    () =>
+      Effect.gen(function* () {
+        const p = yield* HtmlPlay.make(App, props)
+        const replay = button('Revoir l’introduction')
+        const skip = button('Passer l’introduction')
+        const intro = Locator.className('replay')
+        yield* p.click(replay)
+        yield* p.expect(intro).toHaveCount(1)
+        // The first character appears immediately, then one per tick.
+        yield* TestClock.adjust('310 millis')
+        yield* p.expect(skip).toHaveText('\u200b' + BRAND.slice(0, 6))
+        yield* TestClock.adjust('2 seconds')
+        yield* p.expect(intro).toHaveCount(0)
+        yield* p.expect(Locator.className('wordmark')).toHaveCount(2)
+        yield* p.click(button('Suspendre les animations'))
+        yield* p.click(replay)
+        yield* p.expect(skip).toHaveText('\u200b' + BRAND)
+        yield* TestClock.adjust('1 second')
+        yield* p.expect(skip).toHaveText('\u200b' + BRAND)
+        yield* TestClock.adjust('1 second')
+        yield* p.expect(intro).toHaveCount(0)
+        yield* p.expect(button('Activer les animations')).toHaveCount(1)
+      }),
+  )
+  it.effect(
+    'passe le globe à la une et suspend la rotation derrière une rediffusion',
+    () =>
+      Effect.gen(function* () {
+        const p = yield* HtmlPlay.make(App, {
+          ...props,
+          library: initialLibrary(today),
+          firstVisit: true,
+        })
+        const intro = Spin({ surface: 'intro', still: false })
+        const paper = Spin({ surface: 'paper', still: false, theme: 'blue' })
+        yield* p.expectMount(intro)
+        yield* TestClock.adjust('1700 millis')
+        yield* p.expectMount(Spin({ surface: 'handoff', still: false }))
+        yield* TestClock.adjust('400 millis')
+        yield* p.expectMount(paper)
+        yield* p.expect(Locator.className('globe')).toHaveCount(1)
+        yield* p.click(button('Revoir l’introduction'))
+        yield* p.expectMount(intro)
+        yield* TestClock.adjust('1700 millis')
+        yield* p.expectMount(Spin({ surface: 'handoff', still: false }))
+        yield* p.expectMount(
+          Spin({ surface: 'paper', still: true, theme: 'blue' }),
+        )
+        yield* p.click(button('Passer l’introduction'))
+        yield* p.expectMount(paper)
+        yield* p.click(button('Suspendre les animations'))
+        yield* p.click(button('Mode sombre'))
+        yield* p.expectMount(
+          Spin({ surface: 'paper', still: true, theme: 'blue-dark' }),
+        )
+        yield* p.click(button('Revoir l’introduction'))
+        yield* p.expectMount(Spin({ surface: 'intro', still: true }))
+      }),
+  )
+  it.effect('termine la frappe et attend que le lecteur lâche le globe', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(App, { theme: 'dark', locale: 'fr' })
-
-      yield* play.expect(HtmlLocator.role('heading', { name: BRAND })).toExist()
-      yield* play
-        .expect(Locator.text('L’actualité du monde,', { exact: false }))
-        .toExist()
-      yield* play
-        .expect(Locator.text('orchestrée par l’IA.', { exact: true }))
-        .toExist()
-      yield* play.expect(Locator.tag('li')).toHaveCount(3)
-      yield* play
-        .expect(HtmlLocator.role('group', { name: 'Langue' }))
-        .toExist()
-      yield* play
-        .expect(HtmlLocator.role('button', { name: 'FR' }))
-        .toHaveAttribute('aria-pressed', 'true')
-      yield* play
-        .expect(HtmlLocator.role('button', { name: 'Passer en mode clair' }))
-        .toExist()
-      yield* play
-        .expect(
-          HtmlLocator.role('button', {
-            name: 'Mettre les animations en pause',
-          }),
-        )
-        .toExist()
-      yield* play
-        .expect(
-          Locator.text('© 2026 theglobalcanvas.news · Tous droits réservés.', {
-            exact: true,
-          }),
-        )
-        .toExist()
-
-      const head = play.root.head<HtmlHead.HtmlHead>()
-      expect(head.title).toBe(
-        'theglobalcanvas.news — L’actualité orchestrée par l’IA',
-      )
-      expect(head.html.lang).toBe('fr')
-
-      expect(window.localStorage.getItem('tgc-theme')).toBe('dark')
-      expect(window.localStorage.getItem('tgc-locale')).toBe('fr')
-      expect(window.document.documentElement.classList.contains('dark')).toBe(
-        true,
-      )
-      expect(window.document.documentElement.style.colorScheme).toBe('dark')
+      const p = yield* HtmlPlay.make(App, {
+        ...props,
+        library: initialLibrary(today),
+        firstVisit: true,
+      })
+      const intro = Spin({ surface: 'intro', still: false })
+      const handoff = Spin({ surface: 'handoff', still: false })
+      const skip = button('Passer l’animation et lire le journal')
+      yield* p.mounted(intro, true)
+      yield* TestClock.adjust('3 seconds')
+      yield* p.expect(skip).toHaveText('\u200b' + BRAND)
+      yield* p.expectMount(intro)
+      yield* p.mounted(intro, false)
+      yield* TestClock.adjust('500 millis')
+      yield* p.expectMount(handoff)
+      yield* p.mounted(handoff, true)
+      yield* TestClock.adjust('1 second')
+      yield* p.expectMount(intro)
+      yield* p.mounted(intro, false)
+      yield* TestClock.adjust('300 millis')
+      yield* p.expectMount(intro)
+      yield* TestClock.adjust('500 millis')
+      yield* p.expect(Locator.className('splash')).toHaveCount(0)
+      yield* p.expect(button('Faire tourner le globe')).toHaveCount(1)
     }),
   )
-
-  it.effect('the wordmark types on an 80 ms tick, then rests', () =>
+  it.effect('garde le globe fixe avec réduction des animations', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(App, { theme: 'light', locale: 'en' })
-      const typewriter = () => play.root.model()?.typewriter
-
-      yield* play.click(
-        brandButton('theglobalcanvas.news: start typing animation'),
+      const p = yield* HtmlPlay.make(App, {
+        ...props,
+        library: initialLibrary(today),
+        firstVisit: true,
+        reducedMotion: true,
+      })
+      yield* p.expect(Locator.className('splash')).toHaveCount(0)
+      yield* p.expectMount(
+        Spin({ surface: 'paper', still: true, theme: 'blue' }),
       )
-      expect(typewriter()).toEqual(
-        Typewriter.Erasing({ length: BRAND.length - 1 }),
+      yield* p.click(button('Revoir l’introduction'))
+      const still = Spin({ surface: 'intro', still: true })
+      yield* p.mounted(still, true)
+      yield* TestClock.adjust('3 seconds')
+      yield* p.expectMount(still)
+      yield* p.mounted(still, false)
+      yield* TestClock.adjust('3 seconds')
+      yield* p.expect(Locator.className('globe')).toHaveCount(1)
+      yield* p.expectMount(
+        Spin({ surface: 'paper', still: true, theme: 'blue' }),
       )
-      yield* play
-        .expect(brandButton('theglobalcanvas.news: stop typing animation'))
-        .toHaveAttribute('aria-pressed', 'true')
-
-      yield* TestClock.adjust('79 millis')
-      yield* TestHost.settle
-      expect(typewriter()).toEqual(
-        Typewriter.Erasing({ length: BRAND.length - 1 }),
-      )
-
-      yield* TestClock.adjust('1 millis')
-      yield* TestHost.settle
-      expect(typewriter()).toEqual(
-        Typewriter.Erasing({ length: BRAND.length - 2 }),
-      )
-
-      yield* play.click(
-        brandButton('theglobalcanvas.news: stop typing animation'),
-      )
-      expect(typewriter()).toEqual(
-        Typewriter.Completing({ length: BRAND.length - 2 }),
-      )
-
-      yield* TestClock.adjust('80 millis')
-      yield* TestHost.settle
-      expect(typewriter()).toEqual(
-        Typewriter.Completing({ length: BRAND.length - 1 }),
-      )
-
-      yield* TestClock.adjust('160 millis')
-      yield* TestHost.settle
-      expect(typewriter()).toEqual(Typewriter.Idle())
-
-      yield* TestClock.adjust('800 millis')
-      yield* TestHost.settle
-      expect(typewriter()).toEqual(Typewriter.Idle())
-      yield* play
-        .expect(brandButton('theglobalcanvas.news: start typing animation'))
-        .toHaveAttribute('aria-pressed', 'false')
+    }),
+  )
+  it.effect('conserve les favoris et exporte l’édition', () =>
+    Effect.gen(function* () {
+      const p = yield* HtmlPlay.make(App, props)
+      const first = active(props.library).articles[0]!
+      yield* p.click(button('Ajouter aux favoris · ' + first.title))
+      const restored = restore(props.library)
+      expect(active(restored.library).articles[0]?.saved).toBe(true)
+      const router = yield* Router.Router
+      yield* router.push(Routes.sessions())
+      yield* p.click(button('Exporter en JSON'))
+      const files = yield* TestFiles.downloads
+      const raw = yield* HtmlFiles.readAsText(files[0]!)
+      expect(importEdition(raw).articles[0]?.saved).toBe(true)
     }),
   )
 })
