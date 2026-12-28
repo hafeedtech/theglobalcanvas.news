@@ -2,13 +2,13 @@ import { Option } from 'effect'
 import { describe, expect, it } from 'vitest'
 
 import { archive } from './archive'
-import { sameQuantities, validArticle } from './domain'
+import { sameQuantities, validArticle, validEdition } from './domain'
 import { measures, mentions } from './graphics'
 import { translator } from './i18n'
 import { direction, expectedScript, isLanguage, languages } from './languages'
 import { captions } from './messages'
 import { at, changeLanguage, entryPath } from './navigation'
-import { editedArticle, readingArticle } from './reading'
+import { editedArticle, editionLanguages, readingArticle } from './reading'
 import {
   Routes,
   localHref,
@@ -153,8 +153,29 @@ describe('langues de lecture', () => {
           .map(v => v.value)
           .sort(),
       ).toEqual([113, 452, 585])
+      // The long notes keep their figures and their places too.
+      expect(mentions([translated[6]!], language)).toHaveLength(10)
+      expect(measures(translated[7]!).map(v => v.value)).toEqual([
+        0.4, 4.6, 2.9, 2, 20,
+      ])
+      expect(measures(translated[10]!).map(v => v.value)).toEqual([50000, 1300])
     },
   )
+  it('propose l’édition découverte entière dans les quatre langues fournies', () => {
+    expect(validEdition(edition)).toBe(true)
+    expect(editionLanguages(edition, true)).toEqual(['fr', 'en', 'es', 'ar'])
+    expect(edition.articles).toHaveLength(12)
+    for (const section of edition.sections)
+      expect(
+        edition.articles.filter(a => a.section === section),
+        section,
+      ).toHaveLength(2)
+    const long = edition.articles.slice(6)
+    expect(long.every(a => a.paragraphs.length >= 9)).toBe(true)
+    // No photograph illustrates two notes of the same page.
+    const photos = edition.articles.map(a => a.photo).filter(p => p !== 'none')
+    expect(new Set(photos).size).toBe(photos.length)
+  })
   it('laisse les textes modifiés et les contenus personnels intacts', () => {
     const article = edition.articles[0]!
     const modified = { ...article, paragraphs: article.paragraphs.slice(1) }

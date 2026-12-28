@@ -167,7 +167,7 @@ it('keeps the first page free of archives, empty editions and management menus',
       expect(root.querySelector('input[type=file]')).not.toBeNull()
       await click('Édition découverte')
       await vi.waitFor(() =>
-        expect(root.querySelectorAll('article')).toHaveLength(6),
+        expect(root.querySelectorAll('article')).toHaveLength(12),
       )
       expect(location.pathname).toBe('/dashboard/editions/decouverte')
       expect(crumbs()).toEqual([['Édition découverte', undefined]])
@@ -258,7 +258,7 @@ it('lets the reader preview layouts on a blank paper without importing sample st
       await dashboard('Mise en page')
       await click('Grille')
       await vi.waitFor(() =>
-        expect(root.querySelectorAll('aside [inert] .tile')).toHaveLength(6),
+        expect(root.querySelectorAll('aside [inert] .tile')).toHaveLength(12),
       )
       expect(findControl('Grille')?.getAttribute('aria-pressed')).toBe('true')
       expect(findControl('Journal')?.getAttribute('aria-pressed')).toBe('false')
@@ -408,7 +408,7 @@ it('keeps a direct sample link in the built-in edition when a renamed copy conta
       expect(findControl('Modifier')).toBeUndefined()
       root.querySelector<HTMLAnchorElement>('.breadcrumbs a')!.click()
       await vi.waitFor(() =>
-        expect(root.querySelectorAll('article')).toHaveLength(6),
+        expect(root.querySelectorAll('article')).toHaveLength(12),
       )
       expect(crumbs()).toEqual([['Édition découverte', undefined]])
       expect(findControl(sample.articles[0]!.title)).toBeDefined()
@@ -427,7 +427,7 @@ it('keeps a direct sample link in the built-in edition when a renamed copy conta
       )
       root.querySelector<HTMLAnchorElement>('.breadcrumbs a')!.click()
       await vi.waitFor(() =>
-        expect(root.querySelectorAll('article')).toHaveLength(6),
+        expect(root.querySelectorAll('article')).toHaveLength(12),
       )
       expect(crumbs()).toEqual([['النسخة التجريبية', undefined]])
       expect(localStorage.getItem(storageKey)).toBeNull()
