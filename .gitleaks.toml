@@ -1,0 +1,28 @@
+title = "The Global Canvas"
+minVersion = "8.30.1"
+
+[extend]
+useDefault = true
+
+# Also cover provider variants and keys pasted outside configuration files.
+[[rules]]
+id = "model-provider-secret"
+description = "Model service credential"
+regex = '''\bsk-(?:[a-zA-Z0-9_-]{20,})\b'''
+keywords = ["sk-"]
+
+[[rules]]
+id = "private-news-session"
+description = "Private journal export, including renamed JSON files"
+regex = '''"(?:dataFirst|railCount)"\s*:'''
+keywords = ["datafirst", "railcount"]
+
+[[rules]]
+id = "workstation-home"
+description = "Local home directory copied into project files"
+regex = '''(?:/Users/|/home/|[A-Za-z]:\\Users\\)[a-zA-Z0-9._-]+[/\\]'''
+
+[[rules]]
+id = "private-file"
+description = "Private configuration, key, report or session file"
+path = '''(?i)(^|/)(?:\.env(?:\..*)?|\.dev\.vars(?:\..*)?|\.npmrc|\.netrc|\.git-credentials|.*\.local\.json|canvas-.*\.json|.*\.tgc\.json|(?:service-account|client_secret|credentials|secrets).*\.json|id_(?:rsa|dsa|ecdsa|ed25519).*|.*\.(?:key|pem|p8|p12|pfx|jks|keystore|kdbx|har|sarif|jsonl)|(?:exports|sessions|private|\.?secrets|credentials|\.aws|\.ssh|\.wrangler)/.*)$'''

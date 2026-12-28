@@ -1,0 +1,46 @@
+name: Secrets
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check Git history and messages
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 \
+            -o scanner.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scanner.tgz' | sha256sum -c -
+          tar -xzf scanner.tgz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          # No dependency install, repository scripts, secrets or uploaded reports.
+          # A pull request cannot weaken the existing scanner rules for its own changes.
+          config=.gitleaks.toml
+          if [[ -n "$BASE_SHA" ]] && git cat-file -e "$BASE_SHA:.gitleaks.toml" 2>/dev/null; then
+            config="$RUNNER_TEMP/base-rules.toml"
+            git show "$BASE_SHA:.gitleaks.toml" > "$config"
+          fi
+          flags=(--config "$config" --redact=100 --no-banner --no-color --ignore-gitleaks-allow --gitleaks-ignore-path /dev/null)
+          "$RUNNER_TEMP/gitleaks" git "${flags[@]}" --log-opts='--all --full-history --diff-merges=first-parent' .
+          git log --all --format=%B | "$RUNNER_TEMP/gitleaks" stdin "${flags[@]}"
+          git for-each-ref --format='%(refname)%0a%(contents)' refs/tags | "$RUNNER_TEMP/gitleaks" stdin "${flags[@]}"
+          ignored=$(git ls-files -ci --exclude-from=.gitignore)
+          if [[ -n "$ignored" ]]; then
+            echo 'Ignored files found in the repository.'
+            exit 1
+          fi

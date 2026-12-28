@@ -1,32 +1,147 @@
-# Dependencies
+# Dependencies, generated artifacts and test output
 node_modules/
-
-# Build outputs
+.pnpm-store/
 dist/
 build/
+coverage/
+.vite/
+.cache/
+.moon/cache/
+.moon/docker/
+*.tsbuildinfo
+playwright-report/
+test-results/
 
-# moon
-.moon/cache
-.moon/docker
-
-# Environment variables
+# Environment, authentication and local tooling
 .env
 .env.*
-.env.local
-.env.*.local
+*.env
+.envrc
+.dev.vars
+.dev.vars.*
+.wrangler/
+.wrangler-*
+.npmrc
+.netrc
+.git-credentials
+.docker/config.json
+.aws/
+.ssh/
+.gnupg/
+.kube/
+.config/gcloud/
+*.local.json
+*.local.yml
+*.local.yaml
+.claude/worktrees/
+.claude/settings.local.json
+.claude/projects/
+.codex/
+.mcp.local.json
+.lefthook-local/
+lefthook-local.yml
+.gitleaksignore
+gitleaks-report.*
+*.sarif
 
-# IDE
+# Certificates, credentials and key stores
+*.key
+*.pem
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+*.ovpn
+*.age
+*.gpg
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+secrets/
+.secrets/
+credentials/
+credentials.json
+credentials-*.json
+service-account*.json
+client_secret*.json
+secrets.json
+secrets.*.json
+secrets.yml
+secrets.yaml
+*.secret
+*.token
+auth.json
+tokens.json
+
+# Private newspaper editions, model transcripts and browser exports
+canvas-*.json
+*.tgc.json
+*.tgc.json.*
+sessions/
+exports/
+private/
+.local/
+*.jsonl
+*.har
+*.log
+*.db
+*.sqlite*
+*.sql
+*.bak
+*.dump
+*.heapsnapshot
+*.trace
+*.patch
+*.diff
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# Editors and OS
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS
+*~
 .DS_Store
 Thumbs.db
 
-# TypeScript
-*.tsbuildinfo
-
-# Claude Code worktrees
-.claude/worktrees/
+# Tool state and extra deployment / browser credentials
+.yarnrc.yml
+*.crt
+*.cer
+*.der
+*.mobileprovision
+*.p7b
+*.ppk
+*.asc
+*.jwk
+*.jwks
+*.tfvars.json
+.secret*
+*.secrets.*
+.env-*
+.env_*
+*.env.*
+.dev.vars-*
+dev.vars
+.claude/settings.*.json
+.claude/sessions/
+.claude/memory/
+.claude/transcripts/
+.wrangler.toml
+wrangler.local.*
+*.cookies
+cookies.txt
+cookies.json
+storageState.json
+playwright/.auth/
+apps/web/public/**/*.json

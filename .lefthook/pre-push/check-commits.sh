@@ -22,6 +22,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   # Deleting a ref pushes nothing.
   [ "$local_sha" = "$zero" ] && continue
 
+  # Use the same input line as the identity checks. Do not echo a rejected ref.
+  printf '%s %s %s %s\n' "$local_ref" "$local_sha" "$remote_ref" "$remote_sha" |
+    bash "$root/scripts/secrets.sh" push || exit 1
+
   if printf '%s\n' "$remote_ref" |
     grep -iqE '^refs/(heads|tags)/(.*/)?(claude|chatgpt|codex|copilot|cursor|gemini|aider|devin|openai|anthropic|ai|llm|bot)[/_-]'; then
     report "$remote_ref" 'error: a branch or tag must not be named after an LLM or AI tool.'

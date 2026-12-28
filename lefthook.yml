@@ -1,5 +1,12 @@
+pre-commit:
+  jobs:
+    - name: staged-secrets
+      run: bash scripts/secrets.sh staged
+
 commit-msg:
   jobs:
+    - name: message-secrets
+      run: bash scripts/secrets.sh message "{1}"
     - name: committed
       run: committed --commit-file {1}
       skip:

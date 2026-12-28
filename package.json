@@ -12,7 +12,8 @@
     "typecheck": "moon run web:typecheck",
     "test": "moon run web:test",
     "lint": "moon run web:lint",
-    "format": "oxfmt"
+    "format": "oxfmt",
+    "secrets": "bash scripts/secrets.sh history && bash scripts/secrets.sh staged && bash scripts/secrets.sh worktree"
   },
   "devDependencies": {
     "@moonrepo/cli": "2.6.10",
