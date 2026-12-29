@@ -3,7 +3,7 @@ import { atlas } from './globe'
 import { bundled } from './languages'
 import { readingArticle } from './reading'
 import { articleLink, journalLink } from './routes'
-import { type Model, previewingSample, typed } from './state'
+import { type Model, typed } from './state'
 import { type H, button, icon, navLink } from './ui'
 
 // Representative points, not event locations or political boundaries.
@@ -177,9 +177,9 @@ export function dataView(
       h.div.class('bars').children(
         h.h3(h.t('Articles par rubrique')),
         counts.map(({ s, n }) => {
-          // Sample sections have no corresponding page in the active paper.
+          // A section page lists stories only: archives have none to open.
           const bar =
-            m.page === 'discovery'
+            m.page === 'archives'
               ? h.div.class('bar')
               : h.a.class('route', 'bar').attr('href', h.url(journalLink(e, s)))
           return bar.children(
@@ -248,15 +248,7 @@ export function dataView(
           chosen &&
             chosen.matches.map(i => {
               const a = articles[i]
-              return (
-                a &&
-                navLink(
-                  h,
-                  a.title,
-                  articleLink(a, previewingSample(m)),
-                  'result',
-                )
-              )
+              return a && navLink(h, a.title, articleLink(a), 'result')
             }),
           h.small(
             h.t(

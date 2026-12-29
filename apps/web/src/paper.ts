@@ -38,7 +38,7 @@ function story(
 ) {
   const i = e.articles.indexOf(original)
   const a = readingArticle(original, h.language)
-  const href = articleLink(a, preview)
+  const href = articleLink(a)
   const count = sourceIds(a).length
   const img = layout.images && a.photo !== 'none'
   const summary = a.paragraphs[0]?.text
@@ -79,7 +79,7 @@ function story(
   )
 }
 export function paper(h: H, m: Model, e: Edition) {
-  const sample = m.page === 'discovery'
+  const sample = m.page === 'archives'
   const preview = previewingSample(m)
   const articles = e.articles.filter(
     a =>
@@ -248,8 +248,8 @@ export function paper(h: H, m: Model, e: Edition) {
     )
 }
 
-// The built-in sample, read under the first-edition panel. It stays the
-// sample: its links open its own pages, never those of the active edition.
+// The discovery edition, read under the first-edition panel: the archives of
+// the open edition, or the built-in ones while it has no article.
 export function sampleBelow(h: H, m: Model) {
   const preview = samplePreview(m)
   const e = displayedEdition(preview)

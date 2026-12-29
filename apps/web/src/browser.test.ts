@@ -95,7 +95,10 @@ const mounted = (
       const { route } = yield* Router.props(Routes)
       yield* BrowserHost.mountEffect(App, { ...props, ...options, route }, root)
       yield* Effect.promise(run)
-    }).pipe(Effect.scoped, Effect.provide(browserRouting)),
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(browserRouting({ ...props, ...options }.library)),
+    ),
   )
 }
 afterEach(() => {
@@ -126,6 +129,8 @@ it('opens the first page on its panel and the sample, without empty editions or 
       root.querySelectorAll<HTMLAnchorElement>('article h2 a'),
       a => a.pathname,
     )
+  const bookmarking = (e: typeof sample) =>
+    'Ajouter aux favoris · ' + e.articles[0]!.title
   await mounted(
     async () => {
       await vi.waitFor(() =>
@@ -143,27 +148,32 @@ it('opens the first page on its panel and the sample, without empty editions or 
         panel.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
       expect(below.querySelector('h2')?.textContent).toBe('Édition découverte')
-      // The sample keeps its own pages: nothing here opens the blank paper.
+      // The discovery edition is the one loaded here: its articles are read
+      // at the addresses of the journal, never under the dashboard.
       expect(samplePaths()).toEqual(
-        sample.articles.map(
-          a => '/dashboard/editions/decouverte/article/' + a.id,
-        ),
+        sample.articles.map(a => '/article/' + a.id),
       )
       expect(root.querySelector('.bars a')).toBeNull()
       expect(root.querySelector('select,dialog')).toBeNull()
       expect(root.querySelector('.navigation,.edition-title')).toBeNull()
       expect(findControl('Ajouter l’édition découverte')).toBeUndefined()
+      // Nothing stores the built-in edition: it has no bookmark to press.
+      expect(findControl(bookmarking(sample))).toBeUndefined()
       await click(sample.articles[0]!.title)
-      await vi.waitFor(() =>
-        expect(location.pathname).toBe(
-          '/dashboard/editions/decouverte/article/1',
-        ),
+      await vi.waitFor(() => expect(location.pathname).toBe('/article/1'))
+      expect(root.querySelector('.reading h1')?.textContent).toBe(
+        sample.articles[0]?.title,
       )
       // An article opened from the first page leads back to it.
       expect(crumbs()).toEqual([
         ['Édition découverte', '/'],
         [sample.articles[0]?.title, undefined],
       ])
+      // The built-in edition is read as it is, like any page of the journal.
+      expect(findControl('Modifier')).toBeUndefined()
+      expect(findControl(bookmarking(sample))).toBeUndefined()
+      expect(findControl('Mon journal')).toBeUndefined()
+      expect(findControl('Tableau de bord')).toBeDefined()
       await click('Édition découverte')
       await vi.waitFor(() => expect(location.pathname).toBe('/'))
       await vi.waitFor(() =>
@@ -206,34 +216,54 @@ it('opens the first page on its panel and the sample, without empty editions or 
       expect(root.querySelector('.choice')).toBeNull()
       expect(findControl('Exporter en JSON')).toBeUndefined()
       expect(root.querySelector('input[type=file]')).not.toBeNull()
-      await click('Édition découverte')
-      await vi.waitFor(() =>
-        expect(root.querySelectorAll('article')).toHaveLength(12),
-      )
-      expect(location.pathname).toBe('/dashboard/editions/decouverte')
-      expect(crumbs()).toEqual([['Édition découverte', undefined]])
-      expect(root.querySelector('.breadcrumbs h1')).toBe(
-        root.querySelector('main h1'),
-      )
-      await click(archive(today).articles[0]!.title)
-      await vi.waitFor(() =>
-        expect(location.pathname).toBe(
-          '/dashboard/editions/decouverte/article/1',
-        ),
-      )
-      expect(root.querySelector('.reading h1')?.textContent).toBe(
-        archive(today).articles[0]?.title,
-      )
-      expect(crumbs()).toEqual([
-        ['Édition découverte', '/dashboard/editions/decouverte'],
-        [archive(today).articles[0]?.title, undefined],
-      ])
-      expect(findControl('Modifier')).toBeUndefined()
+      // The dashboard has no page for the discovery edition: the journal
+      // reads it, and the only way back to it is the journal.
+      expect(findControl('Édition découverte')).toBeUndefined()
+      expect(root.querySelector('a[href*="decouverte"]')).toBeNull()
       await click('Mon journal')
       await vi.waitFor(() => expect(location.pathname).toBe('/'))
       expect(root.querySelector('.first-edition')).not.toBeNull()
       expect(samplePaths()).toHaveLength(12)
+      // Reading it stores nothing.
       expect(localStorage.getItem(storageKey)).toBeNull()
+      // Adding it opens an editable copy at the same place, under the panel.
+      await click('Tableau de bord')
+      await click('Ajouter l’édition découverte')
+      await vi.waitFor(() => expect(location.pathname).toBe('/'))
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('article')).toHaveLength(12),
+      )
+      expect(root.querySelector('.first-edition h1')?.textContent).toBe(
+        'Votre première édition',
+      )
+      expect(root.querySelector('.front-sample h2')?.textContent).toBe(
+        'Édition découverte',
+      )
+      expect(samplePaths()).toEqual(
+        sample.articles.map(a => '/article/' + a.id),
+      )
+      await vi.waitFor(() =>
+        expect(restore(initialLibrary(today)).library.editions).toEqual([
+          expect.objectContaining({ name: 'Édition découverte' }),
+        ]),
+      )
+      // The copy is the reader's own: it has bookmarks and an editor.
+      expect(findControl(bookmarking(sample))).toBeDefined()
+      await click(sample.articles[0]!.title)
+      await vi.waitFor(() => expect(location.pathname).toBe('/article/1'))
+      expect(crumbs()[0]).toEqual(['Édition découverte', '/'])
+      expect(findControl('Modifier')).toBeDefined()
+      expect(findControl(bookmarking(sample))).toBeDefined()
+      // It is already in the library: the dashboard offers no second copy,
+      // and opening it again from there leads to the front page.
+      await click('Tableau de bord')
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('.choice')).toHaveLength(1),
+      )
+      expect(findControl('Ajouter l’édition découverte')).toBeUndefined()
+      root.querySelector<HTMLButtonElement>('.choice')!.click()
+      await vi.waitFor(() => expect(location.pathname).toBe('/'))
+      expect(root.querySelector('.first-edition')).not.toBeNull()
       expect(request).not.toHaveBeenCalled()
     },
     '/',
@@ -322,7 +352,7 @@ it('lets the reader preview layouts on a blank paper without importing sample st
   )
 })
 
-it('previews the sample without overwriting an active paper or its article links', async () => {
+it('adds the discovery edition next to an active paper without overwriting it or its article links', async () => {
   const library = {
     ...props.library,
     editions: [
@@ -337,30 +367,47 @@ it('previews the sample without overwriting an active paper or its article links
   }
   await mounted(
     async () => {
+      // The paper of the reader is the one loaded: no panel, no discovery.
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('article')).toHaveLength(1),
+      )
+      expect(root.querySelector('.first-edition, .front-sample')).toBeNull()
       await click('Tableau de bord')
-      await click('Édition découverte')
+      expect(findControl('Édition découverte')).toBeUndefined()
+      await click('Ajouter l’édition découverte')
+      // The discovery edition is now the one loaded, under its panel.
+      await vi.waitFor(() => expect(location.pathname).toBe('/'))
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('article')).toHaveLength(12),
+      )
+      expect(root.querySelector('.first-edition')).not.toBeNull()
+      expect(root.querySelector('.front-sample h2')?.textContent).toBe(
+        'Édition découverte',
+      )
       await click('Groenland')
       await vi.waitFor(() =>
         expect(root.querySelector('.map .result')).not.toBeNull(),
       )
       expect(root.querySelector('.bars a')).toBeNull()
       const link = root.querySelector<HTMLAnchorElement>('.map .result')!
-      expect(link.pathname).toBe('/dashboard/editions/decouverte/article/1')
+      expect(link.pathname).toBe('/article/1')
       link.click()
       await vi.waitFor(() =>
         expect(root.querySelector('.reading h1')?.textContent).toBe(
           archive(today).articles[0]?.title,
         ),
       )
-      expect(crumbs()[0]).toEqual([
-        'Édition découverte',
-        '/dashboard/editions/decouverte',
-      ])
+      expect(crumbs()[0]).toEqual(['Édition découverte', '/'])
       root.querySelector<HTMLAnchorElement>('.breadcrumbs a')!.click()
+      await vi.waitFor(() => expect(location.pathname).toBe('/'))
+      expect(root.querySelector('.first-edition')).not.toBeNull()
+      // The paper of the reader is intact, with the same address for its story.
+      await click('Tableau de bord')
       await vi.waitFor(() =>
-        expect(location.pathname).toBe('/dashboard/editions/decouverte'),
+        expect(root.querySelectorAll('.choice')).toHaveLength(2),
       )
-      await click('Mon journal')
+      root.querySelectorAll<HTMLButtonElement>('.choice')[0]!.click()
+      await vi.waitFor(() => expect(location.pathname).toBe('/'))
       await click('Notre article')
       await vi.waitFor(() => expect(location.pathname).toBe('/article/1'))
       expect(root.querySelector('.reading h1')?.textContent).toBe(
@@ -368,7 +415,6 @@ it('previews the sample without overwriting an active paper or its article links
       )
       expect(crumbs()[0]).toEqual(['Le soir / Arts & sciences', '/'])
       expect(findControl('Modifier')).toBeDefined()
-      expect(localStorage.getItem(storageKey)).toBeNull()
     },
     '/',
     { library },
@@ -431,7 +477,7 @@ it('keeps archives in a legacy library off the front page and out of search', as
   )
 })
 
-it('keeps a direct sample link in the built-in edition when a renamed copy contains different archives', async () => {
+it('reads a renamed copy of the discovery edition from the front page, old addresses included', async () => {
   const sample = archive(today)
   const copy = {
     ...sample,
@@ -440,45 +486,94 @@ it('keeps a direct sample link in the built-in edition when a renamed copy conta
   }
   await mounted(
     async () => {
+      // The old address of a sample article is now the one of the journal.
+      await vi.waitFor(() => expect(location.pathname).toBe('/article/2'))
       await vi.waitFor(() =>
         expect(root.querySelector('.reading h1')?.textContent).toBe(
-          sample.articles[0]!.title,
+          sample.articles[1]!.title,
         ),
       )
-      expect(crumbs()[0]).toEqual([
-        'Édition découverte',
-        '/dashboard/editions/decouverte',
-      ])
-      expect(findControl('Modifier')).toBeUndefined()
+      // The copy is the edition loaded: it is read, named and edited as such.
+      expect(crumbs()[0]).toEqual(['Les horizons du matin', '/'])
+      expect(findControl('Modifier')).toBeDefined()
+      expect(findControl('Mon journal')).toBeUndefined()
       root.querySelector<HTMLAnchorElement>('.breadcrumbs a')!.click()
       await vi.waitFor(() =>
-        expect(root.querySelectorAll('article')).toHaveLength(12),
+        expect(root.querySelectorAll('article')).toHaveLength(11),
       )
-      expect(crumbs()).toEqual([['Édition découverte', undefined]])
-      expect(findControl(sample.articles[0]!.title)).toBeDefined()
+      expect(location.pathname).toBe('/')
+      expect(root.querySelector('.breadcrumbs')).toBeNull()
+      expect(root.querySelector('.first-edition')).not.toBeNull()
+      expect(root.querySelector('.front-sample h2')?.textContent).toBe(
+        'Les horizons du matin',
+      )
+      // The article it does not have is not borrowed from the built-in one.
+      expect(findControl(sample.articles[0]!.title)).toBeUndefined()
       await chooseLanguage('ar')
-      expect(decodeURIComponent(location.pathname)).toBe(
-        '/ar/dashboard/النسخ/نموذج',
-      )
+      expect(location.pathname).toBe('/ar')
       root.querySelector<HTMLAnchorElement>('article h2 a')!.click()
       await vi.waitFor(() =>
-        expect(decodeURIComponent(location.pathname)).toBe(
-          '/ar/dashboard/النسخ/نموذج/مقال/1',
-        ),
+        expect(decodeURIComponent(location.pathname)).toBe('/ar/مقال/2'),
       )
-      expect(decodeURIComponent(crumbs()[0]?.[1] ?? '')).toBe(
-        '/ar/dashboard/النسخ/نموذج',
-      )
+      expect(crumbs()[0]?.[1]).toBe('/ar')
       root.querySelector<HTMLAnchorElement>('.breadcrumbs a')!.click()
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('article')).toHaveLength(11),
+      )
+      expect(location.pathname).toBe('/ar')
+      expect(root.querySelector('.first-edition')).not.toBeNull()
+    },
+    '/dashboard/editions/decouverte/article/2',
+    { library: { ...props.library, editions: [copy] } },
+  )
+})
+
+it('brings the old pages of the discovery edition back to the front page', async () => {
+  await mounted(
+    async () => {
       await vi.waitFor(() =>
         expect(root.querySelectorAll('article')).toHaveLength(12),
       )
-      expect(crumbs()).toEqual([['النسخة التجريبية', undefined]])
-      expect(localStorage.getItem(storageKey)).toBeNull()
+      expect(location.pathname).toBe('/en')
+      expect(root.querySelector('.first-edition')).not.toBeNull()
+      expect(root.querySelector('a[href*="/dashboard/editions/"]')).toBeNull()
     },
-    '/dashboard/editions/decouverte/article/1',
-    { library: { ...props.library, editions: [copy] } },
+    '/en/dashboard/editions/sample',
+    { library: initialLibrary(today) },
   )
+})
+
+it('reads the archives of a discovery copy from the front page, not under the dashboard', async () => {
+  const warn = vi.spyOn(console, 'warn')
+  await mounted(
+    async () => {
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('article')).toHaveLength(12),
+      )
+      // The address is settled before the router reads it: no page under
+      // the dashboard, no « Mon journal » link that would lead back here.
+      expect(location.pathname).toBe('/es')
+      expect(root.querySelector('.first-edition')).not.toBeNull()
+      expect(root.querySelector('.breadcrumbs')).toBeNull()
+      expect(root.querySelector('header .journal-link')).toBeNull()
+      expect(warn).not.toHaveBeenCalled()
+    },
+    '/es/dashboard/ediciones/archivos',
+    { library: { ...props.library, editions: [archive(today)] } },
+  )
+  warn.mockRestore()
+})
+
+it('does not borrow a built-in article for a paper that lacks that address', async () => {
+  await mounted(async () => {
+    await vi.waitFor(() =>
+      expect(root.querySelector('main h1')?.textContent).toBe(
+        'Page introuvable',
+      ),
+    )
+    expect(location.pathname).toBe('/article/12')
+    expect(root.textContent).not.toContain(archive(today).articles[11]!.title)
+  }, '/dashboard/editions/decouverte/article/12')
 })
 
 function mockEdition(...translations: unknown[]) {
@@ -1812,10 +1907,7 @@ it('switches languages on the current story and preserves the exact source quota
         expect(root.querySelector('.reading')).not.toBeNull(),
       )
       expect(root.querySelector('h1')?.textContent).toContain('Los glaciares')
-      expect(crumbs()[0]).toEqual([
-        'Edición de muestra',
-        '/es/dashboard/ediciones/archivos',
-      ])
+      expect(crumbs()[0]).toEqual(['Edición de muestra', '/es'])
       const quote = root.querySelector('blockquote')?.textContent
       await chooseLanguage('ar')
       await vi.waitFor(() =>
@@ -1824,19 +1916,14 @@ it('switches languages on the current story and preserves the exact source quota
       expect(document.documentElement.dir).toBe('rtl')
       expect(root.querySelector('h1')?.textContent).toContain('الأنهار الجليدية')
       expect(crumbs()[0]?.[0]).toBe('النسخة التجريبية')
-      expect(decodeURIComponent(crumbs()[0]?.[1] ?? '')).toBe(
-        '/ar/dashboard/النسخ/الأرشيف',
-      )
+      expect(crumbs()[0]?.[1]).toBe('/ar')
       expect(root.querySelector('blockquote')?.textContent).toBe(quote)
       expect(root.querySelector('.wordmark')?.getAttribute('href')).toBe('/ar')
       expect(localStorage.getItem('tgc-locale')).toBe('ar')
       await chooseLanguage('fr')
       await vi.waitFor(() => expect(location.pathname).toBe('/article/1'))
       expect(document.documentElement.dir).toBe('ltr')
-      expect(crumbs()[0]).toEqual([
-        'Édition découverte',
-        '/dashboard/editions/archives',
-      ])
+      expect(crumbs()[0]).toEqual(['Édition découverte', '/'])
       expect(fetcher).not.toHaveBeenCalled()
     },
     '/es/articulo/1',

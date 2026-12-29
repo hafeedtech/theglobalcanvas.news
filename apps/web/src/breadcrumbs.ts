@@ -2,14 +2,14 @@ import { type Edition, hasStories, paperName } from './domain'
 import { type Translate, editionLabel } from './i18n'
 import { readingArticle } from './reading'
 import { Routes, journalLink, previousPage } from './routes'
-import { type Model, active, previewingSample } from './state'
+import type { Model } from './state'
 import { type H, icon, navLink } from './ui'
 
 const titles = {
   missing: 'Page introuvable',
   '': '',
   sessions: 'Mes éditions',
-  discovery: 'Édition découverte',
+  archives: 'Archives de cette édition',
   settings: 'Paramètres',
   delete: 'Supprimer l’édition',
   generate: 'Nouvelle édition',
@@ -23,7 +23,7 @@ const titles = {
   info: 'Sources et méthode',
 }
 export function pageTitle(m: Model, e: Edition, t: Translate) {
-  if (m.page === 'discovery') return editionLabel(t, e.name)
+  if (m.page === 'archives') return editionLabel(t, e.name)
   return t(
     m.page === 'edit' && m.index < 0 ? 'Ajouter un article' : titles[m.page],
   )
@@ -47,15 +47,12 @@ export function dashboardParent(m: Model) {
 // routes for links, even when the visible label comes from an edition.
 function readingOrigin(m: Model, e: Edition) {
   const from = previousPage(m.previous)
-  // The front page shows the sample until the reader has a first edition,
-  // which may have arrived since this article was opened from it.
-  if (previewingSample(m))
-    return from === 'home' && !hasStories(active(m.library))
-      ? 'front'
-      : 'discovery'
   if (from === 'search') return 'search'
   if (from === 'saved') return 'saved'
-  return e.articles[m.index]?.kind === 'Archive' ? 'archives' : 'journal'
+  if (e.articles[m.index]?.kind !== 'Archive') return 'journal'
+  // The front page lists the archives until the edition has a story of its
+  // own. They then move to their own page under the dashboard.
+  return hasStories(e) ? 'archives' : 'front'
 }
 
 export function readingReturn(h: H, m: Model, e: Edition) {
@@ -71,18 +68,16 @@ export function readingReturn(h: H, m: Model, e: Edition) {
   if (from === 'front')
     return navLink(
       h,
-      h.t(titles.discovery),
+      h.editionLabel(e.name),
       Routes.home.href(),
       'primary',
       'back',
     )
-  if (from === 'discovery' || from === 'archives')
+  if (from === 'archives')
     return navLink(
       h,
-      h.t(
-        from === 'discovery' ? titles.discovery : 'Archives de cette édition',
-      ),
-      Routes[from].href(),
+      h.t(titles.archives),
+      Routes.archives.href(),
       'primary',
       'back',
     )
@@ -126,7 +121,6 @@ function trail(h: H, m: Model, e: Edition): Crumb[] {
             story,
           ]
         case 'front':
-        case 'discovery':
         case 'archives':
           return [
             {
@@ -145,7 +139,7 @@ function trail(h: H, m: Model, e: Edition): Crumb[] {
     }
     case 'search':
       return [edition, current]
-    case 'discovery':
+    case 'archives':
     case 'missing':
     case 'info':
       return [current]

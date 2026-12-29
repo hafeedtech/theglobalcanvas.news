@@ -2,7 +2,7 @@ import { Effect, Equal, Layer, Option } from 'effect'
 import type { Router } from 'effect/ui'
 import { BrowserRouter } from 'effect/ui/html'
 
-import { type Article, hasArchives } from './domain'
+import { type Article, type Library, hasArchives, hasStories } from './domain'
 import { readLanguage, saveLanguage } from './languages'
 import {
   editedArticle,
@@ -23,10 +23,13 @@ import { type Model, active, displayedEdition } from './state'
 
 // Resolve old bookmarks before the browser router claims the first entry.
 // Print a parsed route, never navigate to arbitrary fragment contents.
+// `archived` tells whether the open edition has a page for its archives:
+// only the library knows, and only the first entry of a visit reads it.
 export function entryPath(
   pathname: string,
   fragment: string,
   preferred = 'fr',
+  archived = true,
 ) {
   if (pathname === '/' && !fragment) return localHref('/', preferred)
   const legacy = pathname === '/' && fragment.startsWith('#/')
@@ -50,6 +53,9 @@ export function entryPath(
   if (page._tag === 'results')
     return localHref(Routes.generate.href(), language)
   if (page._tag === 'delete') return localHref(Routes.sessions.href(), language)
+  // The front page lists the archives of an edition without its own story.
+  if (page._tag === 'archives' && !archived)
+    return localHref(Routes.home.href(), language)
   return Routes.printPath(localRoute(page, language))
 }
 
@@ -132,7 +138,6 @@ function returnPath(
       entry !== undefined &&
       ((route._tag === 'reader' &&
         (from === 'search' || from === 'saved' || from === 'section')) ||
-        (route._tag === 'sampleReader' && from === 'home') ||
         ((route._tag === 'edit' || route._tag === 'newArticle') &&
           (from === 'reader' || from === 'custom')))
     )
@@ -204,21 +209,18 @@ export function at(
         ? { ...base, page: '', section: item.section, savedOnly: false }
         : { ...base, page: 'missing' }
     }
-    case 'sampleReader': {
-      const reader = { ...base, page: 'reader' as const }
-      const index = displayedEdition(reader).articles.findIndex(
-        a => a.id === route.params.id,
-      )
-      return index < 0 ? { ...base, page: 'missing' } : { ...reader, index }
-    }
     case 'reader':
     case 'edit':
     case 'newArticle': {
+      // An empty edition reads the built-in discovery edition. It has no
+      // editor: only the reader finds its articles.
+      const shown =
+        page === 'reader' ? displayedEdition({ ...base, page }) : edition
       const index =
         route._tag === 'newArticle'
           ? -1
-          : edition.articles.findIndex(a => a.id === route.params.id)
-      const article = edition.articles[index]
+          : shown.articles.findIndex(a => a.id === route.params.id)
+      const article = shown.articles[index]
       if (!article && page !== 'newArticle') return { ...base, page: 'missing' }
       if (page === 'reader') {
         const from = base.previous && pageRoute(base.previous)
@@ -261,10 +263,13 @@ export function at(
     case 'sessions':
       return { ...base, page, name: edition.name }
     case 'archives':
-    case 'discovery':
-      return page === 'archives' && !hasArchives(edition)
-        ? { ...base, page: 'missing' }
-        : { ...base, page: 'discovery', section: '', savedOnly: false }
+      // Without a story of its own, an edition is read from the front page,
+      // archives included: it has no page under the dashboard.
+      if (!hasStories(edition))
+        return at(m, localRoute(Routes.home(), language), action, entry)
+      return hasArchives(edition)
+        ? { ...base, page, section: '', savedOnly: false }
+        : { ...base, page: 'missing' }
     case 'results':
       return base.pending.length || base.translation
         ? { ...base, page }
@@ -290,9 +295,9 @@ export function at(
 
 // A fragment-only navigation can happen without reloading the document.
 // Normalize old links before BrowserRouter reads the history entry.
-const normalizeLocation = () => {
+const normalizeLocation = (archived = true) => {
   const { pathname, hash, search } = window.location
-  const path = entryPath(pathname, hash, readLanguage())
+  const path = entryPath(pathname, hash, readLanguage(), archived)
   if (pathname !== '/' || hash) {
     const parsed = Routes.parse(path)
     if (Option.isSome(parsed) && pageRoute(parsed.value)._tag !== 'missing')
@@ -301,23 +306,29 @@ const normalizeLocation = () => {
   if (path !== pathname || hash || search)
     window.history.replaceState(window.history.state, '', path)
 }
-const legacyBookmarks = Layer.effectDiscard(
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      normalizeLocation()
-      const changed = () => {
-        if (window.location.hash.startsWith('#/')) normalizeLocation()
-      }
-      window.addEventListener('popstate', changed, true)
-      return changed
-    }),
-    changed =>
-      Effect.sync(() => window.removeEventListener('popstate', changed, true)),
-  ),
-)
+const legacyBookmarks = (archived: boolean) =>
+  Layer.effectDiscard(
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        normalizeLocation(archived)
+        // The library may have changed since: `at` settles later entries.
+        const changed = () => {
+          if (window.location.hash.startsWith('#/')) normalizeLocation()
+        }
+        window.addEventListener('popstate', changed, true)
+        return changed
+      }),
+      changed =>
+        Effect.sync(() =>
+          window.removeEventListener('popstate', changed, true),
+        ),
+    ),
+  )
 
-// Never persist the reader's model or a draft in history snapshots.
-export const browserRouting = BrowserRouter.layer({
-  routes: Routes,
-  restore: false,
-}).pipe(Layer.provide(legacyBookmarks))
+// Never persist the reader's model or a draft in history snapshots. The
+// library only settles the first address, before the router reads it.
+export const browserRouting = (library: Library) =>
+  BrowserRouter.layer({
+    routes: Routes,
+    restore: false,
+  }).pipe(Layer.provide(legacyBookmarks(hasStories(active(library)))))

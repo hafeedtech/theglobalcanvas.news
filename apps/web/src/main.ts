@@ -46,7 +46,6 @@ import { editedArticle, readingArticle, sameDraft } from './reading'
 import {
   type Destination,
   Routes,
-  editionRoute,
   localRoute,
   pageRoute,
   previousPage,
@@ -262,7 +261,7 @@ export const App = Html.component({
           selectedPlace: '',
           stage: '',
         },
-        editionRoute(edition),
+        Routes.home(),
       )
     }
     const create = (edition: Edition) => {
@@ -444,9 +443,8 @@ export const App = Html.component({
         return modify(msg.edition)
       case 'SelectedEdition':
         if (library.current === msg.current) {
-          const target = editionRoute(e)
           return $.run(
-            Router.push(Routes, localRoute(target, m.language)).pipe(
+            Router.push(Routes, localRoute(Routes.home(), m.language)).pipe(
               Command.asNoop,
             ),
           )

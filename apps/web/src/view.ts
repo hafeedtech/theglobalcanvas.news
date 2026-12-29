@@ -16,7 +16,6 @@ import {
   type Model,
   Msg,
   displayedEdition,
-  previewingSample,
   samplePreview,
   showFirstEdition,
 } from './state'
@@ -39,12 +38,9 @@ const header = (h: H, m: Model, e: Edition, accent: Layout['accent']) => {
   const published = journal && (hasStories(e) || saved || !!m.section)
   const dark = m.library.dark
   const dashboard =
-    journal ||
-    m.page === 'search' ||
-    m.page === 'info' ||
-    (m.page === 'reader' && !previewingSample(m))
+    journal || m.page === 'search' || m.page === 'info' || m.page === 'reader'
   const destination = dashboard ? h.t('Tableau de bord') : h.t('Mon journal')
-  // The first page reads the sample, so it offers the sample's versions.
+  // The first page reads the discovery edition, so it offers its versions.
   const sample = showFirstEdition(m) ? samplePreview(m) : null
   return h.header
     .ref(masthead)
@@ -55,7 +51,7 @@ const header = (h: H, m: Model, e: Edition, accent: Layout['accent']) => {
         h.div.class('topline').children(
           mark(h, 'header'),
           h.div.class('head-actions').children(
-            (m.page === 'reader' || m.page === 'discovery') &&
+            (m.page === 'reader' || m.page === 'archives') &&
               readingLanguages(h, m, e),
             sample && readingLanguages(h, sample, displayedEdition(sample)),
             tool(

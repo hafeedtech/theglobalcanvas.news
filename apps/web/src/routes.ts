@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { Route } from 'effect/ui'
 
-import { type Article, type Edition, LocalId, hasStories } from './domain'
+import { type Article, type Edition, LocalId } from './domain'
 import { Language } from './languages'
 
 const identifier = { params: { id: LocalId } }
@@ -16,12 +16,7 @@ const Pages = Route.union({
   search: Route.make('/recherche'),
   info: Route.make('/methode'),
   sessions: Route.make('/dashboard/editions'),
-  discovery: Route.make('/dashboard/editions/decouverte'),
   archives: Route.make('/dashboard/editions/archives'),
-  sampleReader: Route.make(
-    '/dashboard/editions/decouverte/article/:id',
-    identifier,
-  ),
   delete: Route.make('/dashboard/editions/suppression'),
   settings: Route.make('/dashboard/parametres'),
   generate: Route.make('/dashboard/nouvelle-edition'),
@@ -49,6 +44,7 @@ const slugs = {
   nouveau: ['new', 'nuevo', 'جديد'],
   modifier: ['edit', 'editar', 'تعديل'],
   editions: ['editions', 'ediciones', 'النسخ'],
+  // No page has this segment any more. It still reads old bookmarks.
   decouverte: ['sample', 'ejemplo', 'نموذج'],
   archives: ['archives', 'archivos', 'الأرشيف'],
   suppression: ['delete', 'eliminar', 'حذف'],
@@ -99,8 +95,14 @@ export function entryPage(route: Destination): PageRoute {
   if (page._tag !== 'missing') return page
   const tail = page.params['*']
   if (tail === 'dashboard') return Pages.sessions()
+  // The discovery edition had pages of its own under the dashboard. It is
+  // read from the front page, and its articles are those of that page.
+  const sample =
+    /^(?:dashboard\/)?editions\/decouverte(\/article\/\d+)?$/u.exec(tail)
   const candidate = Pages.parse(
-    '/dashboard/' + tail.split('/').map(encodeURIComponent).join('/'),
+    sample
+      ? (sample[1] ?? '/')
+      : '/dashboard/' + tail.split('/').map(encodeURIComponent).join('/'),
   )
   return Option.isSome(candidate) && candidate.value._tag !== 'missing'
     ? candidate.value
@@ -123,12 +125,8 @@ export function localHref(href: string, language: string) {
       })
 }
 
-export const editionRoute = (e: Edition) =>
-  !hasStories(e) && e.articles.length ? Routes.archives() : Routes.home()
-export const articleLink = (article: Article, preview = false) =>
-  (preview ? Routes.sampleReader : Routes.reader).href({
-    params: { id: article.id! },
-  })
+export const articleLink = (article: Article) =>
+  Routes.reader.href({ params: { id: article.id! } })
 export const editLink = (article: Article) =>
   Routes.edit.href({ params: { id: article.id! } })
 export function journalLink(e: Edition, section = '', saved = false) {

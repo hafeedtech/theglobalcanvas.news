@@ -154,13 +154,18 @@ function sessions(h: H, m: Model, e: Edition) {
       .value('')
       .on('change', ({ files }) => Msg.ChoseFile({ files })),
   )
-  const sample = navLink(
-    h,
-    h.t('Édition découverte'),
-    Routes.discovery.href(),
-    'text',
-    'journal',
-  )
+  // The discovery edition is read from the front page. Adding it opens a
+  // copy of it there, which the reader may then edit like any edition. An
+  // edition that only has archives is such a copy: it needs no second one.
+  const sample =
+    (hasStories(e) || !e.articles.length) &&
+    button(
+      h,
+      h.t('Ajouter l’édition découverte'),
+      Msg.CreatedEdition({ edition: archive(m.today) }),
+      'text',
+      'plus',
+    )
   const storage =
     !m.warning &&
     h.p(
@@ -368,7 +373,7 @@ function body(h: H, m: Model, e: Edition) {
         )
     case 'sessions':
       return sessions(h, m, e)
-    case 'discovery':
+    case 'archives':
       return h.div
         .class('sample')
         .children(
@@ -378,14 +383,6 @@ function body(h: H, m: Model, e: Edition) {
             ),
           ),
           paper(h, m, e),
-          previewingSample(m) &&
-            button(
-              h,
-              h.t('Ajouter l’édition découverte'),
-              Msg.CreatedEdition({ edition: archive(m.today) }),
-              'outline',
-              'plus',
-            ),
         )
     case 'delete':
       return h.div
@@ -490,12 +487,7 @@ function layoutPreview(h: H, m: Model, e: Edition) {
   const sample = !hasStories(e)
   const preview: Model = {
     ...m,
-    page: sample ? 'discovery' : m.page,
-    route: sample
-      ? hasArchives(e)
-        ? Routes.archives()
-        : Routes.discovery()
-      : m.route,
+    page: sample ? 'archives' : m.page,
     savedOnly: false,
   }
   const shown = displayedEdition(preview)
@@ -538,7 +530,7 @@ export function pages(
   const title = pageTitle(m, e, h.t)
   const standalone =
     m.page === 'missing' ||
-    m.page === 'discovery' ||
+    m.page === 'archives' ||
     m.page === 'reader' ||
     m.page === 'search' ||
     m.page === 'info'

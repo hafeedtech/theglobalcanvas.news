@@ -7,11 +7,11 @@ import { describe, it } from '@effect/vitest'
 import { archive } from './archive'
 import type { Article } from './domain'
 import { testLibrary } from './fixtures'
-import { Locate } from './globe'
+import { Locate, Spin } from './globe'
 import { mentions } from './graphics'
 import { App } from './main'
 import { Routes } from './routes'
-import { active } from './state'
+import { active, initialLibrary } from './state'
 import { caution } from './ui'
 const today = '2026-01-01'
 const props = {
@@ -67,7 +67,6 @@ describe('lecture', () => {
     Effect.gen(function* () {
       for (const route of [
         Routes.home(),
-        Routes.discovery(),
         Routes.saved(),
         Routes.reader({ params: { id: 1 } }),
         Routes.custom(),
@@ -79,8 +78,6 @@ describe('lecture', () => {
         // These pages draw the places their articles mention on a globe.
         if (route._tag === 'home' || route._tag === 'custom')
           scene.expectMount(globeOf(stories))
-        if (route._tag === 'discovery')
-          scene.expectMount(globeOf(archive(today).articles))
         scene
           .expect(Locator.text(caution))
           .toHaveCount(route._tag === 'info' ? 1 : 0)
@@ -91,6 +88,45 @@ describe('lecture', () => {
           .toHaveCount(route._tag === 'info' ? 1 : 0)
       }
     }),
+  )
+  it.effect(
+    'lit l’édition découverte depuis la une et ses articles à leur adresse',
+    () =>
+      Effect.gen(function* () {
+        const sample = archive(today)
+        const blank = { ...props, library: initialLibrary(today) }
+        const front = yield* HtmlScene.make(App, blank)
+        // The globe of the panel, then the one of the places of the edition.
+        front
+          .expectMount(Spin({ surface: 'paper', still: false, theme: 'blue' }))
+          .expectMount(globeOf(sample.articles))
+          .expect(Locator.text('Votre première édition'))
+          .toExist()
+          .expect(Locator.tag('article'))
+          .toHaveCount(sample.articles.length)
+          .expect(Locator.text(caution))
+          .toHaveCount(0)
+          .expect(link('Tableau de bord'))
+          .toHaveCount(1)
+          .expect(link('Mon journal'))
+          .toHaveCount(0)
+        const story = yield* HtmlScene.make(App, {
+          ...blank,
+          route: Routes.reader({ params: { id: 7 } }),
+        })
+        // The built-in edition is read as it is: no editor, no bookmark.
+        story
+          .expect(HtmlLocator.role('heading', { level: 1 }))
+          .toHaveText(sample.articles[6]!.title)
+          .expect(link('Tableau de bord'))
+          .toHaveCount(1)
+          .expect(link('Mon journal'))
+          .toHaveCount(0)
+          .expect(link('Modifier'))
+          .toHaveCount(0)
+          .expect(HtmlLocator.role('button', { name: /favoris/ }))
+          .toHaveCount(0)
+      }),
   )
   it.effect('ouvre un article et retrouve ses liens', () =>
     Effect.gen(function* () {

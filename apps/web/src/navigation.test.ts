@@ -1,11 +1,12 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vitest'
 
+import { archive } from './archive'
 import { importEdition, withLinks } from './domain'
 import { testLibrary } from './fixtures'
 import { at, entryPath } from './navigation'
 import { Routes, articleLink, editLink, journalLink } from './routes'
-import { active, initial } from './state'
+import { active, displayedEdition, initial, initialLibrary } from './state'
 
 const today = '2026-01-21'
 const m = initial({
@@ -131,6 +132,73 @@ describe('adresses du journal', () => {
       page: 'generate',
       route: Routes.generate(),
     })
+  })
+})
+
+describe('édition découverte lue depuis la une', () => {
+  const sample = archive(today)
+  const open = (library: typeof m.library) =>
+    initial({ today, library, warning: '', route: Routes.home() })
+  const blank = open(initialLibrary(today))
+  const copy = open({ ...m.library, editions: [sample] })
+  const mixed = open({
+    ...m.library,
+    editions: [
+      {
+        ...sample,
+        articles: [
+          ...sample.articles,
+          ...edition.articles.slice(0, 1).map(a => ({ ...a, id: 99 })),
+        ],
+      },
+    ],
+  })
+  it('lit les articles intégrés à l’adresse du journal tant que l’édition est vide', () => {
+    const story = at(blank, parse('/article/7'))
+    expect(story).toMatchObject({ page: 'reader', index: 6 })
+    expect(displayedEdition(story).articles[6]?.title).toBe(
+      sample.articles[6]?.title,
+    )
+    // Reading it never puts it in the library, and it has no editor.
+    expect(story.library).toBe(blank.library)
+    expect(active(story.library).articles).toHaveLength(0)
+    expect(at(blank, parse('/dashboard/article/7/modifier')).page).toBe(
+      'missing',
+    )
+    expect(at(blank, parse('/article/13')).page).toBe('missing')
+    // An edition with articles never borrows one.
+    expect(at(m, parse('/article/7')).page).toBe('missing')
+    expect(displayedEdition(at(m, parse('/article/1')))).toBe(edition)
+  })
+  it('n’ouvre les archives sous le tableau de bord que pour une édition qui a ses articles', () => {
+    for (const model of [blank, copy]) {
+      expect(at(model, Routes.archives())).toMatchObject({
+        page: '',
+        route: Routes.home(),
+      })
+      expect(at(model, parse('/ar/dashboard/النسخ/الأرشيف'))).toMatchObject({
+        page: '',
+        language: 'ar',
+        route: parse('/ar'),
+      })
+    }
+    expect(at(mixed, Routes.archives())).toMatchObject({
+      page: 'archives',
+      route: Routes.archives(),
+    })
+    expect(at(m, Routes.archives()).page).toBe('missing')
+    // The first address of a visit is settled before the router reads it.
+    expect(entryPath('/dashboard/editions/archives', '')).toBe(
+      '/dashboard/editions/archives',
+    )
+    expect(entryPath('/dashboard/editions/archives', '', 'fr', false)).toBe('/')
+    expect(entryPath('/editions/archives', '', 'fr', false)).toBe('/')
+    expect(entryPath('/es/dashboard/ediciones/archivos', '', 'fr', false)).toBe(
+      '/es',
+    )
+    expect(entryPath('/dashboard/editions', '', 'fr', false)).toBe(
+      '/dashboard/editions',
+    )
   })
 })
 

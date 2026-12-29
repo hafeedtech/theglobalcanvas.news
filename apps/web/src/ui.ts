@@ -216,7 +216,7 @@ export function readingLanguages(h: H, m: Model, e: Edition) {
   const story = m.page === 'reader' ? e.articles[m.index] : undefined
   const codes = story
     ? articleLanguages(story, e.language)
-    : editionLanguages(e, m.page === 'discovery')
+    : editionLanguages(e, m.page === 'archives')
   if (codes.length < 2) return null
   return compactLanguages(h, codes, 'reading')
 }

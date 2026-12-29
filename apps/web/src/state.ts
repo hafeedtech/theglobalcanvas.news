@@ -16,13 +16,13 @@ import {
 import { feeds } from './feeds'
 import { Dictionaries, Dictionary } from './i18n'
 import { Language } from './languages'
-import { Routes, pageRoute, routeLanguage } from './routes'
+import { Routes, routeLanguage } from './routes'
 
 export const Page = Schema.Literals([
   'missing',
   '',
   'sessions',
-  'discovery',
+  'archives',
   'settings',
   'generate',
   'sources',
@@ -136,17 +136,20 @@ export function active(lib: Library): Edition {
 export function showFirstEdition(m: Model) {
   return !m.page && !m.savedOnly && !m.section && !hasStories(active(m.library))
 }
-// The demonstration and its articles always share the built-in edition.
-// Copies in the library have their own editable archive listing.
+// The front page reads the discovery edition until the open edition has a
+// story of its own. While that edition has no article at all, it is the
+// built-in one: nothing stores it in the library, so it is read without a
+// bookmark or an editor. A copy added to the library is read in its place.
 export function previewingSample(m: Model) {
-  if (m.page === 'discovery') return pageRoute(m.route)._tag === 'discovery'
-  return m.page === 'reader' && pageRoute(m.route)._tag === 'sampleReader'
+  return (
+    (m.page === 'reader' || m.page === 'archives') &&
+    !active(m.library).articles.length
+  )
 }
-// The sample as the front page shows it under the first-edition panel.
+// The archives as the front page lists them under the first-edition panel.
 export const samplePreview = (m: Model): Model => ({
   ...m,
-  page: 'discovery',
-  route: Routes.discovery(),
+  page: 'archives',
   section: '',
   savedOnly: false,
 })

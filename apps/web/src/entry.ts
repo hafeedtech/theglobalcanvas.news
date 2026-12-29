@@ -40,7 +40,7 @@ const Main = Layer.suspend(() => {
       })),
     ),
     document.getElementById('root')!,
-  ).pipe(Layer.provide(browserRouting))
+  ).pipe(Layer.provide(browserRouting(session.library)))
 })
 Layer.launch(Main).pipe(Effect.runFork)
 countVisit()

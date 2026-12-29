@@ -22,7 +22,7 @@ const parse = (path: string) => Option.getOrThrow(Routes.parse(path))
 const edition = archive('2026-01-21')
 
 describe('liens dans la langue du journal', () => {
-  it('restaure le tableau de bord, les archives et l’exemple dans chaque langue prise en charge', () => {
+  it('restaure le tableau de bord et les archives dans chaque langue prise en charge', () => {
     for (const code of languages) {
       const prefix = code === 'fr' ? '' : '/' + code
       expect(entryPath(prefix + '/dashboard', '')).toBe(
@@ -36,8 +36,6 @@ describe('liens dans la langue du journal', () => {
         Routes.sections(),
         Routes.settings(),
         Routes.archives(),
-        Routes.discovery(),
-        Routes.sampleReader({ params: { id: 1 } }),
       ]) {
         const path = localHref(Routes.printPath(route), code)
         expect(path.startsWith(prefix + '/dashboard/')).toBe(true)
@@ -46,6 +44,34 @@ describe('liens dans la langue du journal', () => {
         expect(pageRoute(parse(path))).toEqual(route)
       }
     }
+  })
+  it('ramène les anciennes adresses de l’édition découverte à la une et à ses articles', () => {
+    for (const code of languages) {
+      const old = localHref('/dashboard/editions/decouverte', code)
+      const front = localHref('/', code)
+      const story = localHref('/article/7', code)
+      for (const path of [old, old.replace('/dashboard/', '/')]) {
+        expect(entryPath(path, '')).toBe(front)
+        expect(entryPath(path + '/', '')).toBe(front)
+        expect(
+          entryPath(path + story.slice(front === '/' ? 0 : front.length), ''),
+        ).toBe(story)
+      }
+      // Nothing else under that address becomes a page.
+      for (const tail of [
+        '/article',
+        '/article/x',
+        '/article/7/modifier',
+        '/7',
+      ])
+        expect(entryPath(old + tail, '')).toBe(old + tail)
+    }
+    expect(entryPath('/en/dashboard/editions/sample/article/7', '')).toBe(
+      '/en/article/7',
+    )
+    expect(
+      decodeURIComponent(entryPath('/ar/dashboard/النسخ/نموذج/مقال/7', '')),
+    ).toBe('/ar/مقال/7')
   })
   it.each([
     ['fr', '/dashboard/article/2/modifier', '/dashboard/article/2/modifier'],
