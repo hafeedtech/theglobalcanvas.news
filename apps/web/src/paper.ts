@@ -161,7 +161,7 @@ export function paper(h: H, m: Model, e: Edition, below = false) {
                     ),
                     h.p(
                       h.t(
-                        'L’édition ci-dessous en donne un exemple, à lire sans clé ni compte.',
+                        'L’édition chargée en donne un exemple, à lire sans clé ni compte.',
                       ),
                     ),
                   ],

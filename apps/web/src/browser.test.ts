@@ -147,7 +147,7 @@ it('opens the first page on its panel and the sample, without empty editions or 
         Array.from(panel.querySelectorAll('p'), p => p.textContent),
       ).toEqual([
         'Ce site compose votre journal dans votre navigateur, à partir des sources et avec le modèle que vous choisissez. Chaque paragraphe renvoie à un extrait de sa source.',
-        'L’édition ci-dessous en donne un exemple, à lire sans clé ni compte.',
+        'L’édition chargée en donne un exemple, à lire sans clé ni compte.',
       ])
       expect(root.querySelectorAll('h1')).toHaveLength(1)
       expect(document.title).toBe('Édition découverte — theglobalcanvas.news')

@@ -56,10 +56,10 @@ export const captions: Readonly<
       'Este sitio compone tu diario en tu navegador, a partir de las fuentes y con el modelo que elijas. Cada párrafo remite a un extracto de su fuente.',
       'يؤلّف هذا الموقع صحيفتك في متصفحك، من المصادر التي تختارها وبالنموذج الذي تختاره. تحيل كل فقرة إلى مقتطف من مصدرها.',
     ],
-  'L’édition ci-dessous en donne un exemple, à lire sans clé ni compte.': [
-    'The edition below is an example, to read without a key or an account.',
-    'La edición de abajo es un ejemplo, que se lee sin clave ni cuenta.',
-    'النسخة أدناه مثال يُقرأ بلا مفتاح ولا حساب.',
+  'L’édition chargée en donne un exemple, à lire sans clé ni compte.': [
+    'The edition loaded is an example, to read without a key or an account.',
+    'La edición cargada es un ejemplo, que se lee sin clave ni cuenta.',
+    'النسخة المحمّلة مثال يُقرأ بلا مفتاح ولا حساب.',
   ],
   'Choisissez vos sujets et vos sources, puis relisez les articles avant de les ajouter à la une.':
     [

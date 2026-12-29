@@ -292,7 +292,7 @@ describe('interface à la demande', () => {
     // that no key is needed: it stays the app's own as well.
     const introduction = [
       'Ce site compose votre journal dans votre navigateur, à partir des sources et avec le modèle que vous choisissez. Chaque paragraphe renvoie à un extrait de sa source.',
-      'L’édition ci-dessous en donne un exemple, à lire sans clé ni compte.',
+      'L’édition chargée en donne un exemple, à lire sans clé ni compte.',
     ]
     for (const caption of introduction) {
       expect(interfaceKeys).not.toContain(caption)
