@@ -84,6 +84,11 @@ describe('lecture', () => {
         scene
           .expect(Locator.text(caution))
           .toHaveCount(route._tag === 'info' ? 1 : 0)
+          // The same page signs the site, with the wordmark of its maker.
+          .expect(Locator.text('Conçu et développé par'))
+          .toHaveCount(route._tag === 'info' ? 1 : 0)
+          .expect(link('hafeed.tech'))
+          .toHaveCount(route._tag === 'info' ? 1 : 0)
       }
     }),
   )

@@ -116,6 +116,27 @@ export const mark = (h: H, position: 'header' | 'footer') =>
 
 export const sourceURL = 'https://github.com/hafeedtech/theglobalcanvas.news'
 
+// The studio that makes the site signs it with its own wordmark, typed as on
+// hafeed.tech: styles alone play it, so it needs no clock of its own.
+export const makerURL = 'https://hafeed.tech'
+export const maker = (h: H) =>
+  h.p.class('made-by').children(
+    h.t('Conçu et développé par'),
+    ' ',
+    h.a
+      .class('maker')
+      .attrs({
+        href: makerURL,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        dir: 'ltr',
+      })
+      .children(
+        h.span.class('maker-typed').children('hafeed.tech'),
+        h.span.class('maker-cursor').attr('aria-hidden', 'true').children('_'),
+      ),
+  )
+
 const skip = Html.ref('SkipIntro', 'button')
 const IntroMessage = UiSchema.TaggedEnum({
   Ticked: {},

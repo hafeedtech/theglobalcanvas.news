@@ -12,8 +12,10 @@ export type Translate = (key: string, ...args: (string | number)[]) => string
 
 // The app controls credentials, notices, destructive actions and the controls
 // for navigation, the globe, the full-screen introduction and removing a translation.
+// It also keeps the credit of its maker, added after browsers had stored a
+// translation: a caption that joins this catalog makes them lose it.
 const reserved =
-  /Clé|API|Fournisseur|Service|Modèle|Adresse|Frais|Compte|Définitiv|Supprimer|Effacer|Esprit critique|Relecture|Stockage|autre onglet|Interface|Données du site|Langue|Annuler|Arrêter|Demande|Provenance|Code source|paramètres|cette copie|traduire une copie|importé|anglais|traduction automatique|l’introduction|le globe|Fil d’Ariane|Archives de cette édition/iu
+  /Conçu et développé|Clé|API|Fournisseur|Service|Modèle|Adresse|Frais|Compte|Définitiv|Supprimer|Effacer|Esprit critique|Relecture|Stockage|autre onglet|Interface|Données du site|Langue|Annuler|Arrêter|Demande|Provenance|Code source|paramètres|cette copie|traduire une copie|importé|anglais|traduction automatique|l’introduction|le globe|Fil d’Ariane|Archives de cette édition/iu
 export const interfaceKeys = Object.keys(captions).filter(
   key => !reserved.test(key),
 )

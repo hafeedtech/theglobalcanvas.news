@@ -279,6 +279,29 @@ describe('interface à la demande', () => {
     expect(readDictionaries()).toEqual({})
     storeDictionaries({})
   })
+  it('garde les traductions déjà installées quand un libellé rejoint l’interface', () => {
+    // The catalog that browsers have stored since the feature shipped. A new
+    // caption changes it, and a stored translation is only kept if it matches:
+    // reserve the caption in `src/i18n.ts`, or accept the older catalog in
+    // `readDictionaries`, before changing this number.
+    expect(interfaceKeys).toHaveLength(288)
+    expect(batchCount).toBe(9)
+    const credit = 'Conçu et développé par'
+    expect(interfaceKeys).not.toContain(credit)
+    const installed = Object.fromEntries(
+      interfaceKeys.map(key => [key, key === 'Favoris' ? 'Favoriten' : key]),
+    )
+    storeDictionaries({ de: installed })
+    const t = translator('de', readDictionaries())
+    expect(t('Favoris')).toBe('Favoriten')
+    // The credit stays the app's own, even if a dictionary offers one.
+    expect(t(credit)).toBe('Designed and developed by')
+    expect(translator('de', { de: { [credit]: 'Gemacht von' } })(credit)).toBe(
+      'Designed and developed by',
+    )
+    expect(translator('ar')(credit)).toBe('من تصميم وتطوير')
+    storeDictionaries({})
+  })
   it('utilise seulement les libellés publics, contrôle tous les lots, sauvegarde puis efface la traduction locale', async () => {
     const fetcher = vi.fn(async (_url: string, options: RequestInit) => {
       const { labels } = JSON.parse(

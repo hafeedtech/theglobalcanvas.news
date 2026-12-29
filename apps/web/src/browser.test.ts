@@ -1204,6 +1204,24 @@ it('links to the localized method page from the footer and back to the front pag
     expect(root.querySelector('main .warning')?.textContent).toContain(
       'sentido crítico',
     )
+    // The maker signs this page with its own wordmark, typed by the styles.
+    const credit = root.querySelector('main .made-by')!
+    const maker = credit.querySelector<HTMLAnchorElement>('a.maker')!
+    expect(credit.textContent).toBe('Diseñado y desarrollado por hafeed.tech_')
+    expect(maker.href).toBe('https://hafeed.tech/')
+    expect(maker.target).toBe('_blank')
+    expect(maker.rel).toBe('noopener noreferrer')
+    expect(maker.dir).toBe('ltr')
+    expect(
+      Array.from(maker.children, part => [
+        part.className,
+        part.textContent,
+        part.getAttribute('aria-hidden'),
+      ]),
+    ).toEqual([
+      ['maker-typed', 'hafeed.tech', null],
+      ['maker-cursor', '_', 'true'],
+    ])
     root.querySelector<HTMLAnchorElement>('header .wordmark')!.click()
     await vi.waitFor(() => expect(location.pathname).toBe('/es'))
     expect(

@@ -414,6 +414,11 @@ export const captions: Readonly<
     'Créditos de imágenes y tipografías',
     'حقوق الصور والخطوط',
   ],
+  'Conçu et développé par': [
+    'Designed and developed by',
+    'Diseñado y desarrollado por',
+    'من تصميم وتطوير',
+  ],
   'Page introuvable': [
     'Page not found',
     'Página no encontrada',

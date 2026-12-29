@@ -1,6 +1,7 @@
 import type { View } from 'effect/ui'
 
 import { archive } from './archive'
+import { maker } from './brand'
 import { dashboardParent, pageTitle, readingReturn } from './breadcrumbs'
 import {
   type Edition,
@@ -471,6 +472,7 @@ function body(h: H, m: Model, e: Edition) {
             h.t('Crédits des illustrations et des polices'),
             '/credits.md',
           ),
+          maker(h),
         )
     default:
       return null
