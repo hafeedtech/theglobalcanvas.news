@@ -34,13 +34,18 @@ const globeOf = (articles: readonly Article[]) =>
     selected: -1,
   })
 const stories = active(props.library).articles
+// The globe of the panel that opens every front page.
+const panelGlobe = Spin({ surface: 'paper', still: false, theme: 'blue' })
 describe('lecture', () => {
   it.effect(
     'ouvre la une et présente les rubriques et favoris comme des liens',
     () =>
       Effect.gen(function* () {
         const s = yield* HtmlScene.make(App, props)
-        s.expectMount(globeOf(stories))
+        s.expectMount(panelGlobe)
+          .expectMount(globeOf(stories))
+          .expect(HtmlLocator.role('heading', { level: 1 }))
+          .toHaveText(active(props.library).name)
           .expect(Locator.tag('article'))
           .toHaveCount(6)
           .expect(link('Monde'))
@@ -76,6 +81,7 @@ describe('lecture', () => {
       ]) {
         const scene = yield* HtmlScene.make(App, { ...props, route })
         // These pages draw the places their articles mention on a globe.
+        if (route._tag === 'home') scene.expectMount(panelGlobe)
         if (route._tag === 'home' || route._tag === 'custom')
           scene.expectMount(globeOf(stories))
         scene
@@ -98,7 +104,7 @@ describe('lecture', () => {
         const front = yield* HtmlScene.make(App, blank)
         // The globe of the panel, then the one of the places of the edition.
         front
-          .expectMount(Spin({ surface: 'paper', still: false, theme: 'blue' }))
+          .expectMount(panelGlobe)
           .expectMount(globeOf(sample.articles))
           .expect(Locator.text('Votre première édition'))
           .toExist()
@@ -108,7 +114,7 @@ describe('lecture', () => {
           .toHaveCount(0)
           .expect(link('Tableau de bord'))
           .toHaveCount(1)
-          .expect(link('Mon journal'))
+          .expect(Locator.className('journal-link'))
           .toHaveCount(0)
         const story = yield* HtmlScene.make(App, {
           ...blank,
@@ -120,7 +126,7 @@ describe('lecture', () => {
           .toHaveText(sample.articles[6]!.title)
           .expect(link('Tableau de bord'))
           .toHaveCount(1)
-          .expect(link('Mon journal'))
+          .expect(Locator.className('journal-link'))
           .toHaveCount(0)
           .expect(link('Modifier'))
           .toHaveCount(0)

@@ -4,7 +4,7 @@ import { BrowserHost } from 'effect/ui/html'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { archive } from './archive'
-import { restore, storageKey, withLayout } from './domain'
+import { restore, storageKey, storageWarning, withLayout } from './domain'
 import { testLibrary } from './fixtures'
 import { nativeNames } from './languages'
 import { App } from './main'
@@ -142,6 +142,15 @@ it('opens the first page on its panel and the sample, without empty editions or 
       expect(panel.querySelector('h1')?.textContent).toBe(
         'Votre première édition',
       )
+      // While the discovery edition is loaded, the panel introduces the site.
+      expect(
+        Array.from(panel.querySelectorAll('p'), p => p.textContent),
+      ).toEqual([
+        'Ce site compose votre journal dans votre navigateur, à partir des sources et avec le modèle que vous choisissez. Chaque paragraphe renvoie à un extrait de sa source.',
+        'L’édition ci-dessous en donne un exemple, à lire sans clé ni compte.',
+      ])
+      expect(root.querySelectorAll('h1')).toHaveLength(1)
+      expect(document.title).toBe('Édition découverte — theglobalcanvas.news')
       expect(findControl('Composer une édition')).toBeDefined()
       expect(findControl('Ouvrir une édition')).toBeDefined()
       expect(
@@ -172,7 +181,7 @@ it('opens the first page on its panel and the sample, without empty editions or 
       // The built-in edition is read as it is, like any page of the journal.
       expect(findControl('Modifier')).toBeUndefined()
       expect(findControl(bookmarking(sample))).toBeUndefined()
-      expect(findControl('Mon journal')).toBeUndefined()
+      expect(root.querySelector('header .journal-link')).toBeNull()
       expect(findControl('Tableau de bord')).toBeDefined()
       await click('Édition découverte')
       await vi.waitFor(() => expect(location.pathname).toBe('/'))
@@ -217,10 +226,21 @@ it('opens the first page on its panel and the sample, without empty editions or 
       expect(findControl('Exporter en JSON')).toBeUndefined()
       expect(root.querySelector('input[type=file]')).not.toBeNull()
       // The dashboard has no page for the discovery edition: the journal
-      // reads it, and the only way back to it is the journal.
-      expect(findControl('Édition découverte')).toBeUndefined()
+      // reads it, and the way back to the journal carries its name.
+      expect(root.querySelector('main')?.textContent).not.toContain(
+        'Édition découverte',
+      )
       expect(root.querySelector('a[href*="decouverte"]')).toBeNull()
-      await click('Mon journal')
+      const back = root.querySelector<HTMLAnchorElement>(
+        'header .journal-link',
+      )!
+      expect(back.textContent).toBe('Édition découverte')
+      expect(back.querySelector('span')?.dir).toBe('auto')
+      // Its name says where it leads, and contains the text shown.
+      expect(back.getAttribute('aria-label')).toBe('Lire · Édition découverte')
+      expect(back.title).toBe('Lire · Édition découverte')
+      expect(back.pathname).toBe('/')
+      await click('Lire · Édition découverte')
       await vi.waitFor(() => expect(location.pathname).toBe('/'))
       expect(root.querySelector('.first-edition')).not.toBeNull()
       expect(samplePaths()).toHaveLength(12)
@@ -358,6 +378,8 @@ it('adds the discovery edition next to an active paper without overwriting it or
     editions: [
       {
         ...active(props.library),
+        // Not the day of the visit: the panel dates the edition.
+        date: '2025-11-02',
         name: 'Le soir / Arts & sciences',
         articles: [
           { ...active(props.library).articles[0]!, title: 'Notre article' },
@@ -367,23 +389,63 @@ it('adds the discovery edition next to an active paper without overwriting it or
   }
   await mounted(
     async () => {
-      // The paper of the reader is the one loaded: no panel, no discovery.
+      // The paper of the reader is the one loaded: the panel names it, with
+      // no introduction and no discovery edition under it.
       await vi.waitFor(() =>
         expect(root.querySelectorAll('article')).toHaveLength(1),
       )
-      expect(root.querySelector('.first-edition, .front-sample')).toBeNull()
+      expect(root.querySelector('.front-sample')).toBeNull()
+      const own = root.querySelector('.first-edition')!
+      expect(own.querySelector('h1')?.textContent).toBe(
+        'Le soir / Arts & sciences',
+      )
+      expect(own.querySelector('time')?.getAttribute('datetime')).toBe(
+        '2025-11-02',
+      )
+      expect(Array.from(own.querySelectorAll('p'), p => p.textContent)).toEqual(
+        [
+          'Choisissez vos sujets et vos sources, puis relisez les articles avant de les ajouter à la une.',
+        ],
+      )
+      expect(findControl('Composer une édition')).toBeDefined()
+      expect(findControl('Ouvrir une édition')).toBeDefined()
+      // The panel is the heading of the page: the masthead does not repeat it,
+      // and keeps the sections of the edition.
+      expect(root.querySelectorAll('h1')).toHaveLength(1)
+      expect(root.querySelector('header .edition-title')).toBeNull()
+      expect(root.querySelector('header .navigation')).not.toBeNull()
+      expect(document.title).toBe(
+        'Le soir / Arts & sciences — theglobalcanvas.news',
+      )
       await click('Tableau de bord')
-      expect(findControl('Édition découverte')).toBeUndefined()
+      // The way back to the journal names the edition it reads.
+      expect(root.querySelector('header .journal-link')?.textContent).toBe(
+        'Le soir / Arts & sciences',
+      )
+      expect(root.querySelector('main')?.textContent).not.toContain(
+        'Édition découverte',
+      )
       await click('Ajouter l’édition découverte')
       // The discovery edition is now the one loaded, under its panel.
       await vi.waitFor(() => expect(location.pathname).toBe('/'))
       await vi.waitFor(() =>
         expect(root.querySelectorAll('article')).toHaveLength(12),
       )
-      expect(root.querySelector('.first-edition')).not.toBeNull()
+      // The reader has an edition already: the panel names the one loaded,
+      // and still introduces it.
+      expect(root.querySelector('.first-edition h1')?.textContent).toBe(
+        'Édition découverte',
+      )
+      expect(root.querySelector('.first-edition p')?.textContent).toContain(
+        'Ce site compose votre journal',
+      )
+      expect(
+        root.querySelector('.first-edition time')?.getAttribute('datetime'),
+      ).toBe(today)
       expect(root.querySelector('.front-sample h2')?.textContent).toBe(
         'Édition découverte',
       )
+      expect(document.title).toBe('Édition découverte — theglobalcanvas.news')
       await click('Groenland')
       await vi.waitFor(() =>
         expect(root.querySelector('.map .result')).not.toBeNull(),
@@ -442,6 +504,12 @@ it('keeps archives in a legacy library off the front page and out of search', as
       expect(root.querySelector('main')?.textContent).not.toContain(
         sample.articles[0]?.title,
       )
+      // An old sample that received a story is the reader's paper: the panel
+      // and the tab name it as the masthead of its sections does.
+      expect(root.querySelector('.first-edition h1')?.textContent).toBe(
+        'Mon journal',
+      )
+      expect(document.title).toBe('Mon journal — theglobalcanvas.news')
       await click('Culture')
       await vi.waitFor(() => expect(location.pathname).toBe('/rubrique/6'))
       expect(root.querySelector('header h1')?.textContent).toBe('Mon journal')
@@ -496,7 +564,7 @@ it('reads a renamed copy of the discovery edition from the front page, old addre
       // The copy is the edition loaded: it is read, named and edited as such.
       expect(crumbs()[0]).toEqual(['Les horizons du matin', '/'])
       expect(findControl('Modifier')).toBeDefined()
-      expect(findControl('Mon journal')).toBeUndefined()
+      expect(root.querySelector('header .journal-link')).toBeNull()
       root.querySelector<HTMLAnchorElement>('.breadcrumbs a')!.click()
       await vi.waitFor(() =>
         expect(root.querySelectorAll('article')).toHaveLength(11),
@@ -540,6 +608,129 @@ it('brings the old pages of the discovery edition back to the front page', async
     },
     '/en/dashboard/editions/sample',
     { library: initialLibrary(today) },
+  )
+})
+
+it('keeps the import warning above the panel of an imported paper', async () => {
+  const edition = { ...active(props.library), imported: true }
+  await mounted(
+    async () => {
+      await vi.waitFor(() =>
+        expect(root.querySelector('.first-edition h1')?.textContent).toBe(
+          edition.name,
+        ),
+      )
+      const warning = root.querySelector('main .paper > .warning')!
+      expect(warning.textContent).toContain('Fichier importé')
+      expect(
+        warning.compareDocumentPosition(root.querySelector('.first-edition')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(root.querySelectorAll('main .warning')).toHaveLength(1)
+      // A section of the same paper keeps the masthead title, without a panel.
+      await click('Planète')
+      await vi.waitFor(() => expect(location.pathname).toBe('/rubrique/3'))
+      expect(document.title).toBe(
+        'Planète · ' + edition.name + ' — theglobalcanvas.news',
+      )
+      expect(root.querySelector('.first-edition')).toBeNull()
+      expect(root.querySelector('header .edition-title h1')?.textContent).toBe(
+        edition.name,
+      )
+      expect(root.querySelectorAll('h1')).toHaveLength(1)
+    },
+    '/',
+    { library: { ...props.library, editions: [edition] } },
+  )
+})
+
+it('names the discovery edition while a blank edition is open next to a paper', async () => {
+  const library = {
+    ...props.library,
+    current: 1,
+    editions: [active(props.library), active(initialLibrary(today))],
+  }
+  await mounted(
+    async () => {
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('article')).toHaveLength(12),
+      )
+      // The edition open is blank and named « Mon journal ». The journal
+      // reads the discovery edition: that is the name the reader is given.
+      expect(root.querySelector('.first-edition h1')?.textContent).toBe(
+        'Édition découverte',
+      )
+      expect(root.querySelector('.first-edition p')?.textContent).toContain(
+        'Ce site compose votre journal',
+      )
+      expect(document.title).toBe('Édition découverte — theglobalcanvas.news')
+      await click('Tableau de bord')
+      expect(root.querySelector('header .journal-link')?.textContent).toBe(
+        'Édition découverte',
+      )
+    },
+    '/',
+    { library },
+  )
+})
+
+it('does not introduce a file of archives brought by the reader as the example of the site', async () => {
+  const edition = { ...archive(today), name: 'Fichier tiers', imported: true }
+  await mounted(
+    async () => {
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('article')).toHaveLength(12),
+      )
+      const panel = root.querySelector('.first-edition')!
+      expect(panel.querySelector('h1')?.textContent).toBe('Fichier tiers')
+      expect(
+        Array.from(panel.querySelectorAll('p'), p => p.textContent),
+      ).toEqual([
+        'Choisissez vos sujets et vos sources, puis relisez les articles avant de les ajouter à la une.',
+      ])
+      // The warning comes once, above the panel.
+      const warnings = root.querySelectorAll('main .warning')
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]!.textContent).toContain('Fichier importé')
+      expect(
+        warnings[0]!.compareDocumentPosition(panel) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(root.querySelector('.front-sample h2')?.textContent).toBe(
+        'Fichier tiers',
+      )
+      // Its other pages are headed and titled with the same name.
+      history.pushState(null, '', '/favoris')
+      dispatchEvent(new PopStateEvent('popstate'))
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector('header .edition-title h1')?.textContent,
+        ).toBe('Fichier tiers'),
+      )
+      expect(document.title).toBe(
+        'Favoris · Fichier tiers — theglobalcanvas.news',
+      )
+    },
+    '/',
+    { library: { ...props.library, editions: [edition] } },
+  )
+})
+
+it('introduces the site without claiming that editions are saved when storage is unavailable', async () => {
+  await mounted(
+    async () => {
+      await vi.waitFor(() =>
+        expect(root.querySelector('.first-edition')).not.toBeNull(),
+      )
+      expect(root.querySelector('main [role=alert]')?.textContent).toContain(
+        'Enregistrement suspendu',
+      )
+      expect(root.querySelector('.first-edition')?.textContent).not.toMatch(
+        /enregistré/i,
+      )
+    },
+    '/',
+    { library: initialLibrary(today), warning: storageWarning },
   )
 })
 
@@ -926,7 +1117,7 @@ it('stops before calling a model if the public feeds all fail', async () => {
       request.mock.calls.every(([, options]) => options.method === undefined),
     ).toBe(true)
     expect(root.querySelectorAll('article')).toHaveLength(0)
-    await click('Mon journal')
+    await click('Lire · Numéro de test')
     await vi.waitFor(() =>
       expect(root.querySelectorAll('article')).toHaveLength(6),
     )
@@ -1368,7 +1559,7 @@ it('opens the section list inline and can compose for an empty section alone', a
         field.value + ' (0)',
       ),
     )
-    await click('Mon journal')
+    await click('Lire · Numéro de test')
     await click('Afficher les rubriques')
     await click('Arts numériques et sciences de la Terre')
     await click('Composer cette rubrique')
@@ -1425,7 +1616,7 @@ it('puts the form first, focuses the current name and moves a section using two 
       ),
     )
     expect(location.pathname).toBe('/dashboard/rubriques')
-    await click('Mon journal')
+    await click('Lire · Numéro de test')
     await vi.waitFor(() =>
       expect(
         root.querySelector('#rubriques a:nth-child(2)')?.getAttribute('href'),

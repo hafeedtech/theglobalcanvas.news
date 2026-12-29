@@ -4,6 +4,7 @@ import {
   type Layout,
   hasStories,
   layoutFor,
+  paperName,
 } from './domain'
 import { globe } from './globe'
 import { dataView } from './graphics'
@@ -13,6 +14,7 @@ import {
   type Model,
   Msg,
   displayedEdition,
+  loadedEdition,
   previewingSample,
   samplePreview,
   showFirstEdition,
@@ -78,7 +80,7 @@ function story(
       ),
   )
 }
-export function paper(h: H, m: Model, e: Edition) {
+export function paper(h: H, m: Model, e: Edition, below = false) {
   const sample = m.page === 'archives'
   const preview = previewingSample(m)
   const articles = e.articles.filter(
@@ -94,6 +96,12 @@ export function paper(h: H, m: Model, e: Edition) {
   const sidebar = front ? rest.slice(0, layout.railCount) : []
   const other = front ? rest.slice(layout.railCount) : articles
   const firstPage = showFirstEdition(m)
+  // The panel names and dates the edition loaded. It introduces the site
+  // while that edition is the discovery one, which a file brought by the
+  // reader is not, whatever it holds.
+  const own = hasStories(e)
+  const loaded = loadedEdition(m)
+  const introduced = !own && !e.imported
   const motion = {
     still: m.splash === 'replaying' || m.library.paused || !!m.reducedMotion,
     theme: layout.accent + (m.library.dark ? '-dark' : ''),
@@ -113,8 +121,10 @@ export function paper(h: H, m: Model, e: Edition) {
       'cols-' + layout.columns,
     )
     .children(
+      // Above the panel on the front page, and once: not again in the
+      // listing that follows it.
       e.imported &&
-        !firstPage &&
+        !below &&
         h.p
           .class('warning')
           .children(
@@ -128,20 +138,33 @@ export function paper(h: H, m: Model, e: Edition) {
             .class('first-copy')
             .children(
               h.time
-                .attr('datetime', m.today)
-                .children(h.dateLabel(m.today, true)),
-              h.h1(
-                h.t(
-                  m.library.editions.some(hasStories)
-                    ? 'Mon journal'
-                    : 'Votre première édition',
+                .attr('datetime', loaded.date)
+                .children(h.dateLabel(loaded.date, true)),
+              h.h1
+                .attr('dir', 'auto')
+                .children(
+                  introduced && !m.library.editions.some(hasStories)
+                    ? h.t('Votre première édition')
+                    : h.editionLabel(paperName(loaded)),
                 ),
-              ),
-              h.p(
-                h.t(
-                  'Choisissez vos sujets et vos sources, puis relisez les articles avant de les ajouter à la une.',
-                ),
-              ),
+              !introduced
+                ? h.p(
+                    h.t(
+                      'Choisissez vos sujets et vos sources, puis relisez les articles avant de les ajouter à la une.',
+                    ),
+                  )
+                : [
+                    h.p(
+                      h.t(
+                        'Ce site compose votre journal dans votre navigateur, à partir des sources et avec le modèle que vous choisissez. Chaque paragraphe renvoie à un extrait de sa source.',
+                      ),
+                    ),
+                    h.p(
+                      h.t(
+                        'L’édition ci-dessous en donne un exemple, à lire sans clé ni compte.',
+                      ),
+                    ),
+                  ],
               h.div
                 .class('first-actions')
                 .children(
@@ -174,7 +197,7 @@ export function paper(h: H, m: Model, e: Edition) {
             .children(globe(h, { surface: 'paper', ...motion })),
         ),
       !lead &&
-        !firstPage &&
+        (!firstPage || own) &&
         h.div
           .class('empty')
           .children(
@@ -266,6 +289,6 @@ export function sampleBelow(h: H, m: Model) {
             ),
           ),
         ),
-      paper(h, preview, e),
+      paper(h, preview, e, true),
     )
 }

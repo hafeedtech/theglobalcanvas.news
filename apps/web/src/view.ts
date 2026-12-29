@@ -16,6 +16,8 @@ import {
   type Model,
   Msg,
   displayedEdition,
+  loadedEdition,
+  readsDiscovery,
   samplePreview,
   showFirstEdition,
 } from './state'
@@ -39,9 +41,15 @@ const header = (h: H, m: Model, e: Edition, accent: Layout['accent']) => {
   const dark = m.library.dark
   const dashboard =
     journal || m.page === 'search' || m.page === 'info' || m.page === 'reader'
-  const destination = dashboard ? h.t('Tableau de bord') : h.t('Mon journal')
+  // The way back to the journal names the edition it will read, as the
+  // panel of the front page does.
+  const edition = h.editionLabel(paperName(loadedEdition(m)))
+  const destination = dashboard
+    ? h.t('Tableau de bord')
+    : h.t('Lire · {0}', edition)
+  const front = showFirstEdition(m)
   // The first page reads the discovery edition, so it offers its versions.
-  const sample = showFirstEdition(m) ? samplePreview(m) : null
+  const sample = front && readsDiscovery(m) ? samplePreview(m) : null
   return h.header
     .ref(masthead)
     .attr('tabindex', '-1')
@@ -72,11 +80,15 @@ const header = (h: H, m: Model, e: Edition, accent: Layout['accent']) => {
                 })
                 .children(
                   icon(h, dashboard ? 'grid' : 'journal'),
-                  h.span(destination),
+                  dashboard
+                    ? h.span(destination)
+                    : h.span.attr('dir', 'auto').children(edition),
                 ),
           ),
         ),
+        // The panel of the front page already names and dates the edition.
         published &&
+          !front &&
           h.div
             .class('edition-title')
             .children(
@@ -227,7 +239,7 @@ export const view = (html: Html.H<Msg>, m: Model) => {
               m.error &&
                 h.p.attr('role', 'alert').class('error').children(h.t(m.error)),
               paper(h, m, e),
-              showFirstEdition(m) && sampleBelow(h, m),
+              showFirstEdition(m) && readsDiscovery(m) && sampleBelow(h, m),
             ),
       footer(h, m, accent),
     )

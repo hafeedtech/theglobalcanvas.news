@@ -133,18 +133,31 @@ export function active(lib: Library): Edition {
   if (!edition) throw Error('Édition introuvable')
   return edition
 }
+// The front page always opens on its panel, which names the edition loaded.
 export function showFirstEdition(m: Model) {
-  return !m.page && !m.savedOnly && !m.section && !hasStories(active(m.library))
+  return !m.page && !m.savedOnly && !m.section
 }
 // The front page reads the discovery edition until the open edition has a
 // story of its own. While that edition has no article at all, it is the
 // built-in one: nothing stores it in the library, so it is read without a
 // bookmark or an editor. A copy added to the library is read in its place.
+export const readsDiscovery = (m: Model) => !hasStories(active(m.library))
 export function previewingSample(m: Model) {
   return (
     (m.page === 'reader' || m.page === 'archives') &&
     !active(m.library).articles.length
   )
+}
+// The edition the journal reads at the root, whatever the page shown.
+export function loadedEdition(m: Model): Edition {
+  const edition = active(m.library)
+  return edition.articles.length
+    ? edition
+    : {
+        ...archive(m.today),
+        layout: edition.layout,
+        overrides: edition.overrides,
+      }
 }
 // The archives as the front page lists them under the first-edition panel.
 export const samplePreview = (m: Model): Model => ({
@@ -153,16 +166,8 @@ export const samplePreview = (m: Model): Model => ({
   section: '',
   savedOnly: false,
 })
-export function displayedEdition(m: Model): Edition {
-  const edition = active(m.library)
-  return previewingSample(m)
-    ? {
-        ...archive(m.today),
-        layout: edition.layout,
-        overrides: edition.overrides,
-      }
-    : edition
-}
+export const displayedEdition = (m: Model): Edition =>
+  previewingSample(m) ? loadedEdition(m) : active(m.library)
 export function initial(props: Props): Model {
   const e = active(props.library)
   return {

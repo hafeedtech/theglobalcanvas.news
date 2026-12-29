@@ -50,6 +50,17 @@ export const captions: Readonly<
     'Tu primera edición',
     'نسختك الأولى',
   ],
+  'Ce site compose votre journal dans votre navigateur, à partir des sources et avec le modèle que vous choisissez. Chaque paragraphe renvoie à un extrait de sa source.':
+    [
+      'This site composes your newspaper in your browser, from the sources and with the model you choose. Each paragraph points to an excerpt of its source.',
+      'Este sitio compone tu diario en tu navegador, a partir de las fuentes y con el modelo que elijas. Cada párrafo remite a un extracto de su fuente.',
+      'يؤلّف هذا الموقع صحيفتك في متصفحك، من المصادر التي تختارها وبالنموذج الذي تختاره. تحيل كل فقرة إلى مقتطف من مصدرها.',
+    ],
+  'L’édition ci-dessous en donne un exemple, à lire sans clé ni compte.': [
+    'The edition below is an example, to read without a key or an account.',
+    'La edición de abajo es un ejemplo, que se lee sin clave ni cuenta.',
+    'النسخة أدناه مثال يُقرأ بلا مفتاح ولا حساب.',
+  ],
   'Choisissez vos sujets et vos sources, puis relisez les articles avant de les ajouter à la une.':
     [
       'Choose your topics and sources, then review the articles before adding them to the front page.',

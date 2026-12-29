@@ -60,6 +60,7 @@ import {
   emptySource,
   initial,
   initialBrief,
+  loadedEdition,
 } from './state'
 import { ready, sameTranslationInput } from './translation'
 import { rememberVisit } from './typewriter'
@@ -85,9 +86,15 @@ function documentTitle(model: Model) {
         ? pageTitle(model, edition, t)
         : [
             model.savedOnly ? t('Favoris') : sectionLabel(t, model.section),
-            hasStories(edition)
-              ? editionLabel(t, paperName(edition))
-              : t('Mon journal'),
+            // The front page names the edition it reads, as its panel does.
+            editionLabel(
+              t,
+              paperName(
+                model.savedOnly || model.section
+                  ? edition
+                  : loadedEdition(model),
+              ),
+            ),
           ]
             .filter(Boolean)
             .join(' · ')

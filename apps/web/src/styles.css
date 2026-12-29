@@ -1970,6 +1970,10 @@ html:has(.splash.replay) {
   color: var(--accent);
   width: 17px;
 }
+/* The way back to the journal carries the name of an edition. */
+.journal-link span {
+  max-width: 24ch;
+}
 .edition-head .wordmark {
   font-size: clamp(16px, 4.2vw, 64px);
 }
@@ -2485,6 +2489,7 @@ main:focus-visible {
   font: 610 clamp(44px, 5.7vw, 80px)/1.01 var(--heading);
   letter-spacing: -0.052em;
   text-wrap: balance;
+  overflow-wrap: anywhere;
   margin-block: 18px 22px;
 }
 .first-copy p {
@@ -2493,6 +2498,9 @@ main:focus-visible {
   max-width: 42ch;
   line-height: 1.6;
   text-wrap: pretty;
+}
+.first-copy p + p {
+  margin-block-start: 0.7em;
 }
 .first-actions {
   display: flex;

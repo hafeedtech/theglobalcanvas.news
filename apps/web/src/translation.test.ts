@@ -288,6 +288,22 @@ describe('interface à la demande', () => {
     expect(batchCount).toBe(9)
     const credit = 'Conçu et développé par'
     expect(interfaceKeys).not.toContain(credit)
+    // The introduction of the front page says where editions are kept and
+    // that no key is needed: it stays the app's own as well.
+    const introduction = [
+      'Ce site compose votre journal dans votre navigateur, à partir des sources et avec le modèle que vous choisissez. Chaque paragraphe renvoie à un extrait de sa source.',
+      'L’édition ci-dessous en donne un exemple, à lire sans clé ni compte.',
+    ]
+    for (const caption of introduction) {
+      expect(interfaceKeys).not.toContain(caption)
+      const english = translator('en')(caption)
+      expect(english).not.toBe(caption)
+      expect(translator('de', { de: { [caption]: 'Falsch' } })(caption)).toBe(
+        english,
+      )
+      for (const code of ['es', 'ar'])
+        expect([caption, english]).not.toContain(translator(code)(caption))
+    }
     const installed = Object.fromEntries(
       interfaceKeys.map(key => [key, key === 'Favoris' ? 'Favoriten' : key]),
     )

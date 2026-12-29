@@ -211,9 +211,12 @@ export function isStarter(library: Pick<Library, 'editions'>) {
     Equal.equals(first, blankEdition(first.date))
   )
 }
-// Older libraries may contain personal articles in the original sample.
+// Older libraries may contain personal articles in the original sample. A
+// copy that only holds its archives is still the discovery edition.
 export const paperName = (e: Edition) =>
-  e.name === 'Édition découverte' && hasArchives(e) ? 'Mon journal' : e.name
+  e.name === 'Édition découverte' && hasArchives(e) && hasStories(e)
+    ? 'Mon journal'
+    : e.name
 export const today = () => {
   const d = new Date()
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
