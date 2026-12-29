@@ -15,9 +15,10 @@ export type Translate = (key: string, ...args: (string | number)[]) => string
 // It also keeps the credit of its maker, added after browsers had stored a
 // translation: a caption that joins this catalog makes them lose it. The
 // introduction of the front page names the model, the key and the account:
-// it is kept for the same reason, and a test says so.
+// it is kept for the same reason, and a test says so. So is the line that
+// says what the articles of the discovery edition are.
 const reserved =
-  /Conçu et développé|Clé|API|Fournisseur|Service|Modèle|Adresse|Frais|Compte|Définitiv|Supprimer|Effacer|Esprit critique|Relecture|Stockage|autre onglet|Interface|Données du site|Langue|Annuler|Arrêter|Demande|Provenance|Code source|paramètres|cette copie|traduire une copie|importé|anglais|traduction automatique|l’introduction|le globe|Fil d’Ariane|Archives de cette édition/iu
+  /Conçu et développé|Ces articles résument|Clé|API|Fournisseur|Service|Modèle|Adresse|Frais|Compte|Définitiv|Supprimer|Effacer|Esprit critique|Relecture|Stockage|autre onglet|Interface|Données du site|Langue|Annuler|Arrêter|Demande|Provenance|Code source|paramètres|cette copie|traduire une copie|importé|anglais|traduction automatique|l’introduction|le globe|Fil d’Ariane|Archives de cette édition/iu
 export const interfaceKeys = Object.keys(captions).filter(
   key => !reserved.test(key),
 )

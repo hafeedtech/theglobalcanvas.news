@@ -821,6 +821,12 @@ export const captions: Readonly<
     'Reutilizar las fuentes de esta edición',
     'إعادة استخدام مصادر هذه النسخة',
   ],
+  'Ces articles résument des pages publiques à la date indiquée : ils ne suivent pas l’actualité.':
+    [
+      'These articles summarize public pages as of the date shown: they do not follow the news.',
+      'Estos artículos resumen páginas públicas a la fecha indicada: no siguen la actualidad.',
+      'تلخّص هذه المقالات صفحات عامة كما كانت في التاريخ الموضّح، ولا تتابع الأحداث الحالية.',
+    ],
   'Les archives contiennent des notes de lecture et ne décrivent pas nécessairement l’actualité.':
     [
       'Archives contain reading notes and may not reflect current events.',

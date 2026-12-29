@@ -276,19 +276,18 @@ export function paper(h: H, m: Model, e: Edition, below = false) {
 export function sampleBelow(h: H, m: Model) {
   const preview = samplePreview(m)
   const e = displayedEdition(preview)
-  return h.section
-    .class('sample', 'front-sample')
-    .children(
-      h.div
-        .class('sample-head')
-        .children(
-          h.h2.attr('dir', 'auto').children(h.editionLabel(e.name)),
-          h.p(
-            h.t(
-              'Les archives contiennent des notes de lecture et ne décrivent pas nécessairement l’actualité.',
-            ),
+  return h.section.class('sample', 'front-sample').children(
+    h.div.class('sample-head').children(
+      h.h2.attr('dir', 'auto').children(h.editionLabel(e.name)),
+      // The site says what its own articles are, not those of a file
+      // brought by the reader.
+      !e.imported &&
+        h.p(
+          h.t(
+            'Ces articles résument des pages publiques à la date indiquée : ils ne suivent pas l’actualité.',
           ),
         ),
-      paper(h, preview, e, true),
-    )
+    ),
+    paper(h, preview, e, true),
+  )
 }

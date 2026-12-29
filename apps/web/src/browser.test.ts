@@ -149,6 +149,15 @@ it('opens the first page on its panel and the sample, without empty editions or 
         'Ce site compose votre journal dans votre navigateur, à partir des sources et avec le modèle que vous choisissez. Chaque paragraphe renvoie à un extrait de sa source.',
         'L’édition chargée en donne un exemple, à lire sans clé ni compte.',
       ])
+      // The line under the name of the edition says what its articles are.
+      expect(
+        Array.from(
+          below.querySelectorAll('.sample-head p'),
+          p => p.textContent,
+        ),
+      ).toEqual([
+        'Ces articles résument des pages publiques à la date indiquée : ils ne suivent pas l’actualité.',
+      ])
       expect(root.querySelectorAll('h1')).toHaveLength(1)
       expect(document.title).toBe('Édition découverte — theglobalcanvas.news')
       expect(findControl('Composer une édition')).toBeDefined()
@@ -255,6 +264,12 @@ it('opens the first page on its panel and the sample, without empty editions or 
       )
       expect(root.querySelector('.first-edition h1')?.textContent).toBe(
         'Votre première édition',
+      )
+      // The line under its name says what its articles are, in plain words.
+      expect(
+        root.querySelector('.front-sample .sample-head p')?.textContent,
+      ).toBe(
+        'Ces articles résument des pages publiques à la date indiquée : ils ne suivent pas l’actualité.',
       )
       expect(root.querySelector('.front-sample h2')?.textContent).toBe(
         'Édition découverte',
@@ -699,6 +714,8 @@ it('does not introduce a file of archives brought by the reader as the example o
       expect(root.querySelector('.front-sample h2')?.textContent).toBe(
         'Fichier tiers',
       )
+      // The site does not say what the articles of that file are.
+      expect(root.querySelector('.front-sample .sample-head p')).toBeNull()
       // Its other pages are headed and titled with the same name.
       history.pushState(null, '', '/favoris')
       dispatchEvent(new PopStateEvent('popstate'))

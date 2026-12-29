@@ -288,9 +288,11 @@ describe('interface à la demande', () => {
     expect(batchCount).toBe(9)
     const credit = 'Conçu et développé par'
     expect(interfaceKeys).not.toContain(credit)
-    // The introduction of the front page says where editions are kept and
-    // that no key is needed: it stays the app's own as well.
+    // The introduction of the front page names the model, the key and the
+    // account, and the line under it says what the discovery edition holds:
+    // they stay the app's own as well.
     const introduction = [
+      'Ces articles résument des pages publiques à la date indiquée : ils ne suivent pas l’actualité.',
       'Ce site compose votre journal dans votre navigateur, à partir des sources et avec le modèle que vous choisissez. Chaque paragraphe renvoie à un extrait de sa source.',
       'L’édition chargée en donne un exemple, à lire sans clé ni compte.',
     ]
