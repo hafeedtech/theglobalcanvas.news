@@ -142,6 +142,14 @@ export function previewingSample(m: Model) {
   if (m.page === 'discovery') return pageRoute(m.route)._tag === 'discovery'
   return m.page === 'reader' && pageRoute(m.route)._tag === 'sampleReader'
 }
+// The sample as the front page shows it under the first-edition panel.
+export const samplePreview = (m: Model): Model => ({
+  ...m,
+  page: 'discovery',
+  route: Routes.discovery(),
+  section: '',
+  savedOnly: false,
+})
 export function displayedEdition(m: Model): Edition {
   const edition = active(m.library)
   return previewingSample(m)

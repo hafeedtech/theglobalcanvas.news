@@ -12,6 +12,15 @@ const clamp = (value: number, limit: number) =>
 export function rotation(orientation: Orientation) {
   let vx = drift
   let vy = 0
+  // The speed the globe settles to: none while it keeps a place in view.
+  let cruise = drift
+  let target: Orientation | undefined
+  const arrive = () => {
+    if (!target) return
+    orientation.angle = target.angle % turn
+    orientation.latitude = clamp(target.latitude, pole)
+    target = undefined
+  }
   const rotate = (x: number, y: number) => {
     orientation.angle = (orientation.angle + x) % turn
     orientation.latitude = clamp(orientation.latitude + y, pole)
@@ -20,9 +29,24 @@ export function rotation(orientation: Orientation) {
     stop() {
       vx = vy = 0
     },
+    // Turn to an orientation and stay there until `free`, a drag or a step.
+    // Without motion, the globe is there at once.
+    face(to: Orientation, instant = false) {
+      vx = vy = 0
+      cruise = 0
+      target = to
+      if (instant) arrive()
+    },
+    // Finish a turn that can no longer be animated.
+    settle: arrive,
+    free() {
+      cruise = drift
+      target = undefined
+    },
     drag(dx: number, dy: number, elapsed: number, width: number) {
       const radius = width * radiusRatio
       if (radius <= 0) return
+      target = undefined
       const x = dx / radius
       const y = dy / radius
       rotate(x, y)
@@ -41,14 +65,25 @@ export function rotation(orientation: Orientation) {
     },
     step(x: number, y: number) {
       vx = vy = 0
+      target = undefined
       rotate((x * turn) / 24, (y * turn) / 24)
     },
     tick(delta: number) {
+      if (target) {
+        // Take the short way round, and ease out at any frame rate.
+        const x =
+          ((((target.angle - orientation.angle) % turn) + turn * 1.5) % turn) -
+          turn / 2
+        const y = clamp(target.latitude, pole) - orientation.latitude
+        if (Math.hypot(x, y) < 0.002) return arrive()
+        const share = 1 - Math.exp(-delta / 190)
+        return rotate(x * share, y * share)
+      }
       // Integrate the decay exactly so 60 Hz and 120 Hz settle identically.
       const decay = Math.exp(-delta / friction)
       const travel = friction * (1 - decay)
-      rotate(drift * delta + (vx - drift) * travel, vy * travel)
-      vx = drift + (vx - drift) * decay
+      rotate(cruise * delta + (vx - cruise) * travel, vy * travel)
+      vx = cruise + (vx - cruise) * decay
       vy *= decay
     },
   }

@@ -3,7 +3,7 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import { controls } from './globe-controls'
 import { rotation } from './globe-rotation'
 
-function setup(paper = true) {
+function setup(paper = true, pick?: (x: number, y: number) => boolean) {
   const button = document.createElement('button')
   const node = document.createElement('canvas')
   button.append(node)
@@ -21,7 +21,7 @@ function setup(paper = true) {
   const position = { angle: 0, latitude: 0 }
   const hold = vi.fn()
   const redraw = vi.fn()
-  const input = controls(node, paper, rotation(position), hold, redraw)
+  const input = controls(node, paper, rotation(position), hold, redraw, pick)
   const pointer = (
     type: string,
     x: number,
@@ -125,4 +125,26 @@ it('distingue un glissement du geste pour passer l’introduction', () => {
   pointer('pointerup', 101, 100, 'touch')
   click(101)
   expect(skip).toHaveBeenCalledTimes(2)
+})
+
+it('choisit le lieu touché sans tourner le globe ni gêner le clavier', () => {
+  const pick = vi.fn((x: number) => x > 100)
+  const { button, pointer, click, position } = setup(true, pick)
+  click(150)
+  expect(pick).toHaveBeenCalledWith(150, 0)
+  expect(position.angle).toBe(0)
+  click(40)
+  expect(position.angle).toBeLessThan(0)
+  const turned = position.angle
+  // A drag that ends on a place only turns the globe.
+  pointer('pointerdown', 100, 100)
+  pointer('pointermove', 150, 100)
+  pointer('pointerup', 150, 100)
+  expect(click(150)).toBe(false)
+  expect(pick).toHaveBeenCalledTimes(2)
+  const dragged = position.angle
+  expect(dragged).toBeGreaterThan(turned)
+  button.click()
+  expect(pick).toHaveBeenCalledTimes(2)
+  expect(position.angle).toBeGreaterThan(dragged)
 })

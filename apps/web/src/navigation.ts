@@ -132,6 +132,7 @@ function returnPath(
       entry !== undefined &&
       ((route._tag === 'reader' &&
         (from === 'search' || from === 'saved' || from === 'section')) ||
+        (route._tag === 'sampleReader' && from === 'home') ||
         ((route._tag === 'edit' || route._tag === 'newArticle') &&
           (from === 'reader' || from === 'custom')))
     )

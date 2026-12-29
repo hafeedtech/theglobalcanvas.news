@@ -10,9 +10,16 @@ import {
   paperName,
 } from './domain'
 import { pages } from './pages'
-import { paper } from './paper'
+import { paper, sampleBelow } from './paper'
 import { Routes, journalLink } from './routes'
-import { type Model, Msg, displayedEdition, previewingSample } from './state'
+import {
+  type Model,
+  Msg,
+  displayedEdition,
+  previewingSample,
+  samplePreview,
+  showFirstEdition,
+} from './state'
 import {
   type H,
   button,
@@ -37,6 +44,8 @@ const header = (h: H, m: Model, e: Edition, accent: Layout['accent']) => {
     m.page === 'info' ||
     (m.page === 'reader' && !previewingSample(m))
   const destination = dashboard ? h.t('Tableau de bord') : h.t('Mon journal')
+  // The first page reads the sample, so it offers the sample's versions.
+  const sample = showFirstEdition(m) ? samplePreview(m) : null
   return h.header
     .ref(masthead)
     .attr('tabindex', '-1')
@@ -48,6 +57,7 @@ const header = (h: H, m: Model, e: Edition, accent: Layout['accent']) => {
           h.div.class('head-actions').children(
             (m.page === 'reader' || m.page === 'discovery') &&
               readingLanguages(h, m, e),
+            sample && readingLanguages(h, sample, displayedEdition(sample)),
             tool(
               h,
               dark ? h.t('Mode clair') : h.t('Mode sombre'),
@@ -221,6 +231,7 @@ export const view = (html: Html.H<Msg>, m: Model) => {
               m.error &&
                 h.p.attr('role', 'alert').class('error').children(h.t(m.error)),
               paper(h, m, e),
+              showFirstEdition(m) && sampleBelow(h, m),
             ),
       footer(h, m, accent),
     )

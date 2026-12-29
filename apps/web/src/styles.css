@@ -647,32 +647,19 @@ h3 {
   transform-origin: left;
   animation: stretch 0.8s ease-out;
 }
+/* The places are drawn on the canvas. The chips below name each of them. */
 .world {
-  position: relative;
-  aspect-ratio: 2;
-  isolation: isolate;
+  display: block;
+  aspect-ratio: 1;
+  width: min(100%, 340px);
+  margin: 0 auto 20px;
+  border-radius: 50%;
 }
-.world::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--accent) 26%, var(--line));
-  mask: url('/world.svg') center / contain no-repeat;
+.world:disabled {
+  opacity: 1;
 }
-.pin {
-  position: absolute;
-  background: var(--fill);
-  width: 13px;
-  height: 13px;
-  border: 2px solid white;
-  border-radius: 100%;
-  transform: translate(-50%, -50%);
-  animation: ripple 2.4s 2;
-}
-.pin:hover,
-.pin.selected {
-  transform: translate(-50%, -50%) scale(1.5);
-  z-index: 1;
+.world .globe.on-place {
+  cursor: pointer;
 }
 .chips {
   display: flex;
@@ -695,14 +682,6 @@ h3 {
 @keyframes stretch {
   from {
     transform: scaleX(0);
-  }
-}
-@keyframes ripple {
-  from {
-    box-shadow: 0 0 0 0 var(--accent);
-  }
-  to {
-    box-shadow: 0 0 0 10px transparent;
   }
 }
 .paused * {
@@ -2290,12 +2269,15 @@ main:focus-visible {
     .page-content h1,
     .reading h1,
     .data h2,
+    .sample-head h2,
     .mini > strong
   ) {
   letter-spacing: normal;
   text-transform: none;
 }
-[dir='rtl'] .app :is(.kicker, .site-footer, .edition-title > *, .preview h2) {
+[dir='rtl']
+  .app
+  :is(.kicker, .site-footer, .edition-title > *, .preview h2, .sample-head h2) {
   font-size: 13px;
 }
 [dir='rtl'] .app :is(.story h2, .reading h1, .workspace h1, .data h2) {
@@ -2311,8 +2293,31 @@ main:focus-visible {
 [dir='auto'] {
   unicode-bidi: isolate;
 }
-.sample > p {
+.sample > p,
+.sample-head p {
   color: var(--muted);
+}
+/* The sample follows the first-edition panel on the front page. */
+.front-sample {
+  border-top: 2px solid var(--ink);
+  padding-block-start: 16px;
+}
+.sample-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 24px;
+  flex-wrap: wrap;
+  padding-block-end: 8px;
+}
+.sample-head h2 {
+  font: 600 11px/1.5 var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.sample-head p {
+  font-size: 13px;
+  max-width: 62ch;
 }
 .first-edition {
   display: grid;

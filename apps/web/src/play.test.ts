@@ -7,9 +7,11 @@ import { Locator, TestHost } from 'effect/ui/testing'
 
 import { beforeEach, expect, layer } from '@effect/vitest'
 
+import { archive } from './archive'
 import { importEdition, restore } from './domain'
 import { testLibrary } from './fixtures'
-import { Spin } from './globe'
+import { Locate, Spin } from './globe'
+import { mentions } from './graphics'
 import { App } from './main'
 import { Routes } from './routes'
 import { active, initialLibrary } from './state'
@@ -105,7 +107,8 @@ layer(
         yield* p.expectMount(Spin({ surface: 'handoff', still: false }))
         yield* TestClock.adjust('400 millis')
         yield* p.expectMount(paper)
-        yield* p.expect(Locator.className('globe')).toHaveCount(1)
+        // One on the first-edition panel, one for the places of the sample.
+        yield* p.expect(Locator.className('globe')).toHaveCount(2)
         yield* p.click(button('Revoir l’introduction'))
         yield* p.expectMount(intro)
         yield* TestClock.adjust('1700 millis')
@@ -149,7 +152,7 @@ layer(
       yield* p.expectMount(intro)
       yield* TestClock.adjust('500 millis')
       yield* p.expect(Locator.className('splash')).toHaveCount(0)
-      yield* p.expect(button('Faire tourner le globe')).toHaveCount(1)
+      yield* p.expect(button('Faire tourner le globe')).toHaveCount(2)
     }),
   )
   it.effect('garde le globe fixe avec réduction des animations', () =>
@@ -171,11 +174,47 @@ layer(
       yield* p.expectMount(still)
       yield* p.mounted(still, false)
       yield* TestClock.adjust('3 seconds')
-      yield* p.expect(Locator.className('globe')).toHaveCount(1)
+      yield* p.expect(Locator.className('globe')).toHaveCount(2)
       yield* p.expectMount(
         Spin({ surface: 'paper', still: true, theme: 'blue' }),
       )
     }),
+  )
+  it.effect(
+    'lit l’édition découverte sous l’encart et place ses lieux sur le globe',
+    () =>
+      Effect.gen(function* () {
+        const p = yield* HtmlPlay.make(App, {
+          ...props,
+          library: initialLibrary(today),
+        })
+        const places = mentions(archive(today).articles).map(
+          ({ name, lat, lon }) => ({ name, lat, lon }),
+        )
+        const map = (selected: number, still = false) =>
+          Locate({ still, theme: 'blue', places, selected })
+        const chip = (index: number) => button(places[index]!.name)
+        yield* p
+          .expect(
+            HtmlLocator.role('heading', { name: 'Votre première édition' }),
+          )
+          .toHaveCount(1)
+        yield* p.expect(Locator.tag('article')).toHaveCount(12)
+        expect(places.length).toBeGreaterThan(3)
+        yield* p.expectMount(map(-1))
+        // The list of places and the globe choose the same place.
+        yield* p.click(chip(1))
+        yield* p.expectMount(map(1))
+        yield* p.mounted(map(1), 2)
+        yield* p.expectMount(map(2))
+        yield* p
+          .expect(Locator.className('selected'))
+          .toHaveText(places[2]!.name)
+        yield* p.mounted(map(2), 2)
+        yield* p.expectMount(map(-1))
+        yield* p.click(button('Suspendre les animations'))
+        yield* p.expectMount(map(-1, true))
+      }),
   )
   it.effect('conserve les favoris et exporte l’édition', () =>
     Effect.gen(function* () {

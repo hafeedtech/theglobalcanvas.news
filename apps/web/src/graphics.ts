@@ -1,4 +1,5 @@
 import { type Article, type Edition, clean, fold, latinDigits } from './domain'
+import { atlas } from './globe'
 import { bundled } from './languages'
 import { readingArticle } from './reading'
 import { articleLink, journalLink } from './routes'
@@ -161,6 +162,7 @@ export function dataView(
   e: Edition,
   visible: readonly Article[],
   m: Model,
+  motion: { still: boolean; theme: string },
 ) {
   const selected = m.selectedPlace
   const articles = visible.map(a => readingArticle(a, h.language))
@@ -202,18 +204,35 @@ export function dataView(
       points.length > 0 &&
         h.div.class('map').children(
           h.h3(h.t('Lieux cités')),
-          h.div.class('world').children(
-            points.map(p =>
-              h.button
-                .class('pin', chosen === p && 'selected')
-                .style({
-                  left: (180 + p.lon) / 3.6 + '%',
-                  top: (90 - p.lat) / 1.8 + '%',
-                })
-                .attrs({ 'aria-label': p.name, title: p.name })
-                .on('click', typed('selectedPlace', p.name)),
+          h.button
+            .class('world')
+            .attrs({
+              type: 'button',
+              'aria-label': h.t('Faire tourner le globe'),
+              'aria-keyshortcuts': 'ArrowLeft ArrowRight ArrowUp ArrowDown',
+              title: h.t(
+                'Faites glisser le globe ou utilisez les flèches du clavier.',
+              ),
+            })
+            .children(
+              atlas(
+                h,
+                {
+                  ...motion,
+                  places: points.map(({ name, lat, lon }) => ({
+                    name,
+                    lat,
+                    lon,
+                  })),
+                  selected: chosen ? points.indexOf(chosen) : -1,
+                },
+                // A second tap on the chosen place lets the globe turn again.
+                index => {
+                  const name = points[index]?.name ?? ''
+                  return typed('selectedPlace', name === selected ? '' : name)
+                },
+              ),
             ),
-          ),
           h.div
             .class('chips')
             .children(

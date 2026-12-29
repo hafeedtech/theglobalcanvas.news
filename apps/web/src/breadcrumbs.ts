@@ -1,8 +1,8 @@
-import { type Edition, paperName } from './domain'
+import { type Edition, hasStories, paperName } from './domain'
 import { type Translate, editionLabel } from './i18n'
 import { readingArticle } from './reading'
 import { Routes, journalLink, previousPage } from './routes'
-import { type Model, previewingSample } from './state'
+import { type Model, active, previewingSample } from './state'
 import { type H, icon, navLink } from './ui'
 
 const titles = {
@@ -47,7 +47,12 @@ export function dashboardParent(m: Model) {
 // routes for links, even when the visible label comes from an edition.
 function readingOrigin(m: Model, e: Edition) {
   const from = previousPage(m.previous)
-  if (previewingSample(m)) return 'discovery'
+  // The front page shows the sample until the reader has a first edition,
+  // which may have arrived since this article was opened from it.
+  if (previewingSample(m))
+    return from === 'home' && !hasStories(active(m.library))
+      ? 'front'
+      : 'discovery'
   if (from === 'search') return 'search'
   if (from === 'saved') return 'saved'
   return e.articles[m.index]?.kind === 'Archive' ? 'archives' : 'journal'
@@ -60,6 +65,14 @@ export function readingReturn(h: H, m: Model, e: Edition) {
       h,
       h.t('Retour à la recherche'),
       Routes.search.href(),
+      'primary',
+      'back',
+    )
+  if (from === 'front')
+    return navLink(
+      h,
+      h.t(titles.discovery),
+      Routes.home.href(),
       'primary',
       'back',
     )
@@ -112,10 +125,14 @@ function trail(h: H, m: Model, e: Edition): Crumb[] {
             { label: h.t('Favoris'), href: Routes.saved.href() },
             story,
           ]
+        case 'front':
         case 'discovery':
         case 'archives':
           return [
-            { label: h.editionLabel(e.name), href: Routes[from].href() },
+            {
+              label: h.editionLabel(e.name),
+              href: Routes[from === 'front' ? 'home' : from].href(),
+            },
             story,
           ]
         case 'journal': {

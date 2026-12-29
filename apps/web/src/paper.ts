@@ -9,7 +9,14 @@ import { globe } from './globe'
 import { dataView } from './graphics'
 import { readingArticle } from './reading'
 import { Routes, articleLink } from './routes'
-import { type Model, Msg, previewingSample, showFirstEdition } from './state'
+import {
+  type Model,
+  Msg,
+  displayedEdition,
+  previewingSample,
+  samplePreview,
+  showFirstEdition,
+} from './state'
 import {
   type H,
   bookmark,
@@ -87,12 +94,16 @@ export function paper(h: H, m: Model, e: Edition) {
   const sidebar = front ? rest.slice(0, layout.railCount) : []
   const other = front ? rest.slice(layout.railCount) : articles
   const firstPage = showFirstEdition(m)
+  const motion = {
+    still: m.splash === 'replaying' || m.library.paused || !!m.reducedMotion,
+    theme: layout.accent + (m.library.dark ? '-dark' : ''),
+  }
   const graphics =
     layout.data &&
     !m.section &&
     !m.savedOnly &&
     articles.length > 0 &&
-    dataView(h, e, articles, m)
+    dataView(h, e, articles, m, motion)
   return h.div
     .class(
       'paper',
@@ -160,16 +171,7 @@ export function paper(h: H, m: Model, e: Edition) {
                 'Faites glisser le globe ou utilisez les flèches du clavier.',
               ),
             })
-            .children(
-              globe(h, {
-                surface: 'paper',
-                still:
-                  m.splash === 'replaying' ||
-                  m.library.paused ||
-                  !!m.reducedMotion,
-                theme: layout.accent + (m.library.dark ? '-dark' : ''),
-              }),
-            ),
+            .children(globe(h, { surface: 'paper', ...motion })),
         ),
       !lead &&
         !firstPage &&
@@ -243,5 +245,27 @@ export function paper(h: H, m: Model, e: Edition) {
             ),
           ),
       !layout.dataFirst && graphics,
+    )
+}
+
+// The built-in sample, read under the first-edition panel. It stays the
+// sample: its links open its own pages, never those of the active edition.
+export function sampleBelow(h: H, m: Model) {
+  const preview = samplePreview(m)
+  const e = displayedEdition(preview)
+  return h.section
+    .class('sample', 'front-sample')
+    .children(
+      h.div
+        .class('sample-head')
+        .children(
+          h.h2.attr('dir', 'auto').children(h.editionLabel(e.name)),
+          h.p(
+            h.t(
+              'Les archives contiennent des notes de lecture et ne décrivent pas nécessairement l’actualité.',
+            ),
+          ),
+        ),
+      paper(h, preview, e),
     )
 }

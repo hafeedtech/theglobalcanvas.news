@@ -2,13 +2,20 @@ import { cancelFrame, frame } from 'motion'
 import { animate } from 'motion/mini'
 
 import {
+  type Inks,
   type Land,
   type Orientation,
+  type Place,
   drawEarth,
+  drawPlaces,
+  facing,
   initialLatitude,
+  middle,
+  nearest,
+  radiusRatio,
   sampleLand,
 } from './earth'
-import type { Display } from './globe'
+import type { Scene, Signal } from './globe'
 import { controls } from './globe-controls'
 import { rotation } from './globe-rotation'
 
@@ -77,25 +84,87 @@ function arrive(node: HTMLCanvasElement, globe: Globe) {
   )
 }
 
+const same = (a: Place | undefined, b: Place | undefined) =>
+  a?.lat === b?.lat && a?.lon === b?.lon
+
+// The marks contrast with the land, which is drawn in the accent colour.
+function inks(node: HTMLCanvasElement): Inks {
+  const style = getComputedStyle(node)
+  const accent = style.color
+  return {
+    accent,
+    ink: style.getPropertyValue('--ink').trim() || accent,
+    ground: style.getPropertyValue('--soft').trim() || 'transparent',
+  }
+}
+
 export function attach(
   ctx: CanvasRenderingContext2D,
-  initial: Display,
-  onHold: (held: boolean) => void,
+  initial: Scene,
+  report: (signal: Signal) => void,
 ) {
   const node = ctx.canvas
   const doc = node.ownerDocument
   const globe = globeFor(doc)
-  const spin = rotation(globe.orientation)
-  let color = getComputedStyle(node).color
+  const paper = initial.surface === 'paper'
+  // A map turns on its own, so that it can face a place while the globe of
+  // the first page keeps drifting. Both follow the reader's gestures.
+  let atlas = initial.surface === 'map' ? initial : undefined
+  const map = !!atlas
+  const focus = () => atlas?.places[atlas.selected]
+  const orientation = atlas
+    ? ((focus() ? facing(focus()!) : middle(atlas.places)) ?? {
+        ...globe.orientation,
+      })
+    : globe.orientation
+  const spin = rotation(orientation)
+  if (focus()) spin.face(orientation, true)
+  let colors = inks(node)
   let still = initial.still
   let visible = true
   let running = false
   let held = false
-  const draw = () => drawEarth(ctx, globe.land, globe.orientation, color)
+  // The size of a CSS pixel, in globe radii.
+  const pixel = () => 1 / (node.clientWidth * radiusRatio || 1)
+  // What the canvas shows. The keyboard and a tap turn the globe between two
+  // frames, so a frame compares with this and not with its own movement.
+  let shown = { angle: NaN, latitude: NaN }
+  const draw = () => {
+    shown = { ...orientation }
+    drawEarth(ctx, globe.land, orientation, colors.accent)
+    if (atlas)
+      drawPlaces(
+        ctx,
+        atlas.places,
+        orientation,
+        atlas.selected,
+        pixel(),
+        colors,
+      )
+  }
   const tick = ({ delta }: { delta: number }) => {
     if (!running) return
     spin.tick(delta)
-    draw()
+    // A globe that faces a place has nothing new to draw.
+    if (
+      shown.angle !== orientation.angle ||
+      shown.latitude !== orientation.latitude
+    )
+      draw()
+  }
+  // The place under a point of the window, with room for a fingertip.
+  const placeAt = (x: number, y: number) => {
+    if (!atlas) return -1
+    const box = node.getBoundingClientRect()
+    const radius = box.width * radiusRatio
+    if (!radius) return -1
+    return nearest(
+      atlas.places,
+      orientation,
+      (x - box.left - box.width / 2) / radius,
+      (y - box.top - box.height / 2) / radius,
+      14 / radius,
+    )
   }
   const sync = () => {
     const play = !still && !held && visible && !doc.hidden
@@ -117,11 +186,10 @@ export function attach(
   }
   resize()
   let arrival: ReturnType<typeof arrive>
-  const paper = initial.surface === 'paper'
   if (paper) globe.paper = { visible: true, draw }
   const input = controls(
     node,
-    paper,
+    paper || map,
     spin,
     active => {
       held = active
@@ -130,12 +198,31 @@ export function attach(
       if (held && arrival?.state === 'running') arrival.pause()
       if (!held && !still && arrival?.state === 'paused') arrival.play()
       sync()
-      if (!paper) onHold(active)
+      if (!paper && !map) report({ held: active })
     },
     () => {
       if (!running) frame.render(draw)
     },
+    map
+      ? (x, y) => {
+          const picked = placeAt(x, y)
+          if (picked >= 0) report({ picked })
+          return picked >= 0
+        }
+      : undefined,
   )
+  // Name the place under the pointer, as the pins of a flat map would.
+  const hover = (e: PointerEvent) => {
+    const name =
+      e.pointerType === 'mouse' && !('dragging' in node.dataset)
+        ? atlas?.places[placeAt(e.clientX, e.clientY)]?.name
+        : undefined
+    if (name === (node.title || undefined)) return
+    if (name) node.title = name
+    else node.removeAttribute('title')
+    node.classList.toggle('on-place', !!name)
+  }
+  if (map) node.addEventListener('pointermove', hover)
   const visibilityChanged = () => {
     if (!visible || doc.hidden) input.cancel()
     sync()
@@ -144,7 +231,8 @@ export function attach(
   if (!globe.land.length) {
     image.onload = () => {
       try {
-        globe.land = continents(image)
+        // Another globe of the page may have read the map in the meantime.
+        if (!globe.land.length) globe.land = continents(image)
       } catch {
         // Browsers that block canvas reads can still show the moving grid.
         return
@@ -169,14 +257,26 @@ export function attach(
   visibility.observe(node)
   doc.addEventListener('visibilitychange', visibilityChanged)
   return {
-    update(display: Display) {
+    update(display: Scene) {
       const paused = !still && display.still
       still = display.still
       if (paused) {
+        spin.settle()
         input.cancel()
         arrival?.cancel()
       }
-      color = getComputedStyle(node).color
+      colors = inks(node)
+      if (display.surface === 'map') {
+        // Every render sends the places again. Only turn for a new choice,
+        // so the reader keeps the view they dragged the globe to.
+        const before = focus()
+        atlas = display
+        const chosen = focus()
+        if (!same(before, chosen)) {
+          if (chosen) spin.face(facing(chosen), still)
+          else spin.free()
+        }
+      }
       // On replay the paper is already mounted, possibly far above the
       // reader. Only fly to a visible destination; never move the page.
       if (
@@ -190,7 +290,7 @@ export function attach(
           opacity: Number(getComputedStyle(node).opacity),
           time: performance.now(),
         }
-      } else if (!paper) {
+      } else if (!paper && !map) {
         delete node.dataset.handoff
         delete globe.departure
       }
@@ -204,10 +304,11 @@ export function attach(
       // The paper stays mounted underneath a replay. When already paused,
       // its display props do not change, so redraw its new orientation once.
       if (paper) delete globe.paper
-      else if (still) globe.paper?.draw()
+      else if (still && !map) globe.paper?.draw()
       still = true
       running = false
       input.destroy()
+      node.removeEventListener('pointermove', hover)
       image.onload = null
       arrival?.cancel()
       cancelFrame(tick)

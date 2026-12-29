@@ -117,17 +117,58 @@ it('keeps the header and footer separators outside the shared content column', a
   })
 })
 
-it('keeps the first page free of archives, empty editions and management menus', async () => {
+it('opens the first page on its panel and the sample, without empty editions or management menus', async () => {
   const request = vi.fn()
   vi.stubGlobal('fetch', request)
+  const sample = archive(today)
+  const samplePaths = () =>
+    Array.from(
+      root.querySelectorAll<HTMLAnchorElement>('article h2 a'),
+      a => a.pathname,
+    )
   await mounted(
     async () => {
       await vi.waitFor(() =>
-        expect(findControl('Tableau de bord')).toBeDefined(),
+        expect(root.querySelectorAll('article')).toHaveLength(12),
       )
+      // The panel comes first and the sample directly under it.
+      const panel = root.querySelector('.first-edition')!
+      const below = root.querySelector('.front-sample')!
+      expect(panel.querySelector('h1')?.textContent).toBe(
+        'Votre première édition',
+      )
+      expect(findControl('Composer une édition')).toBeDefined()
+      expect(findControl('Ouvrir une édition')).toBeDefined()
       expect(
-        root.querySelector('article,select,header [role=combobox],dialog'),
-      ).toBeNull()
+        panel.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(below.querySelector('h2')?.textContent).toBe('Édition découverte')
+      // The sample keeps its own pages: nothing here opens the blank paper.
+      expect(samplePaths()).toEqual(
+        sample.articles.map(
+          a => '/dashboard/editions/decouverte/article/' + a.id,
+        ),
+      )
+      expect(root.querySelector('.bars a')).toBeNull()
+      expect(root.querySelector('select,dialog')).toBeNull()
+      expect(root.querySelector('.navigation,.edition-title')).toBeNull()
+      expect(findControl('Ajouter l’édition découverte')).toBeUndefined()
+      await click(sample.articles[0]!.title)
+      await vi.waitFor(() =>
+        expect(location.pathname).toBe(
+          '/dashboard/editions/decouverte/article/1',
+        ),
+      )
+      // An article opened from the first page leads back to it.
+      expect(crumbs()).toEqual([
+        ['Édition découverte', '/'],
+        [sample.articles[0]?.title, undefined],
+      ])
+      await click('Édition découverte')
+      await vi.waitFor(() => expect(location.pathname).toBe('/'))
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('article')).toHaveLength(12),
+      )
       expect(root.querySelector('.breadcrumbs')).toBeNull()
       expect(root.textContent).not.toContain(caution)
       expect(root.querySelector('header')?.textContent).not.toMatch(
@@ -190,7 +231,8 @@ it('keeps the first page free of archives, empty editions and management menus',
       expect(findControl('Modifier')).toBeUndefined()
       await click('Mon journal')
       await vi.waitFor(() => expect(location.pathname).toBe('/'))
-      expect(root.querySelector('article,.language-picker')).toBeNull()
+      expect(root.querySelector('.first-edition')).not.toBeNull()
+      expect(samplePaths()).toHaveLength(12)
       expect(localStorage.getItem(storageKey)).toBeNull()
       expect(request).not.toHaveBeenCalled()
     },
@@ -267,7 +309,9 @@ it('lets the reader preview layouts on a blank paper without importing sample st
       )
       await click('Voir le journal')
       await vi.waitFor(() => expect(location.pathname).toBe('/'))
-      expect(root.querySelector('article')).toBeNull()
+      // The first page shows the sample with the chosen layout.
+      expect(root.querySelector('.first-edition')).not.toBeNull()
+      expect(root.querySelectorAll('main .tile')).toHaveLength(12)
       await vi.waitFor(() =>
         expect(active(restore(library).library).layout.mode).toBe('grid'),
       )
@@ -798,7 +842,7 @@ it('prevents a source-free article in an empty session', async () => {
     await click('Tableau de bord')
     await click('Édition vierge')
     await vi.waitFor(() =>
-      expect(root.querySelectorAll('article')).toHaveLength(0),
+      expect(root.querySelector('.first-edition')).not.toBeNull(),
     )
     await dashboard('Mise en page')
     await click('Ajouter un article')

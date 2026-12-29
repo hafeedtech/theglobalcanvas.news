@@ -63,4 +63,48 @@ describe('rotation du globe', () => {
     expect(slow.x).toBeLessThan(0.1)
     expect(slow.y).toBeCloseTo(0, 4)
   })
+
+  it('rejoint un lieu par le chemin le plus court puis le garde en vue', () => {
+    const { spin, position } = globe()
+    position.angle = 3
+    const place = { angle: -3, latitude: -0.4 }
+    spin.face(place)
+    spin.tick(16)
+    // From 3 to -3 radians, the short way passes through pi.
+    expect(position.angle).toBeGreaterThan(3)
+    for (let i = 0; i < 240; i++) spin.tick(16)
+    expect(Math.cos(position.angle - place.angle)).toBeCloseTo(1)
+    expect(position.latitude).toBeCloseTo(place.latitude)
+    const held = { ...position }
+    spin.tick(5000)
+    expect(position).toEqual(held)
+    spin.free()
+    spin.tick(5000)
+    expect(position.angle).not.toBe(held.angle)
+    expect(position.latitude).toBeCloseTo(held.latitude)
+  })
+
+  it('rejoint un lieu sans animation et laisse le lecteur reprendre la main', () => {
+    const { spin, position } = globe()
+    spin.face({ angle: 1, latitude: 2 }, true)
+    expect(position).toEqual({ angle: 1, latitude: Math.PI / 2 })
+    spin.face({ angle: -1, latitude: 0 })
+    spin.stop()
+    spin.tick(16)
+    expect(position.angle).toBeLessThan(1)
+    spin.settle()
+    expect(position).toEqual({ angle: -1, latitude: 0 })
+    spin.face({ angle: 2, latitude: 0 })
+    spin.drag(20, 0, 16, 200)
+    const dragged = position.angle
+    spin.release(400)
+    for (let i = 0; i < 120; i++) spin.tick(16)
+    // The gesture cancels the turn, and nothing drifts while a place is chosen.
+    expect(position.angle).toBeCloseTo(dragged, 1)
+    spin.face({ angle: 2, latitude: 0 })
+    spin.step(1, 0)
+    const stepped = position.angle
+    spin.tick(1000)
+    expect(position.angle).toBe(stepped)
+  })
 })

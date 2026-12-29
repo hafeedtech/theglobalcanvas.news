@@ -16,6 +16,8 @@ export function controls(
   spin: ReturnType<typeof rotation>,
   hold: (held: boolean) => void,
   redraw: () => void,
+  // On a map, a tap on a place chooses it instead of turning the globe.
+  pick?: (x: number, y: number) => boolean,
 ) {
   const button = node.closest('button')!
   const events = new AbortController()
@@ -86,6 +88,7 @@ export function controls(
       return
     }
     if (!paper || press) return
+    if (e.detail && pick?.(e.clientX, e.clientY)) return
     const box = node.getBoundingClientRect()
     spin.step(e.detail && e.clientX < box.left + box.width / 2 ? -1 : 1, 0)
     redraw()

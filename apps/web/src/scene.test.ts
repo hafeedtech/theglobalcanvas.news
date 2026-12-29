@@ -4,7 +4,11 @@ import { Locator } from 'effect/ui/testing'
 
 import { describe, it } from '@effect/vitest'
 
+import { archive } from './archive'
+import type { Article } from './domain'
 import { testLibrary } from './fixtures'
+import { Locate } from './globe'
+import { mentions } from './graphics'
 import { App } from './main'
 import { Routes } from './routes'
 import { active } from './state'
@@ -17,13 +21,27 @@ const props = {
   warning: '',
 }
 const link = (name: string) => HtmlLocator.role('link', { name })
+// The globe of the places an edition mentions, before any is chosen.
+const globeOf = (articles: readonly Article[]) =>
+  Locate({
+    still: false,
+    theme: 'blue',
+    places: mentions(articles).map(({ name, lat, lon }) => ({
+      name,
+      lat,
+      lon,
+    })),
+    selected: -1,
+  })
+const stories = active(props.library).articles
 describe('lecture', () => {
   it.effect(
     'ouvre la une et présente les rubriques et favoris comme des liens',
     () =>
       Effect.gen(function* () {
         const s = yield* HtmlScene.make(App, props)
-        s.expect(Locator.tag('article'))
+        s.expectMount(globeOf(stories))
+          .expect(Locator.tag('article'))
           .toHaveCount(6)
           .expect(link('Monde'))
           .toExist()
@@ -58,6 +76,11 @@ describe('lecture', () => {
         Routes.info(),
       ]) {
         const scene = yield* HtmlScene.make(App, { ...props, route })
+        // These pages draw the places their articles mention on a globe.
+        if (route._tag === 'home' || route._tag === 'custom')
+          scene.expectMount(globeOf(stories))
+        if (route._tag === 'discovery')
+          scene.expectMount(globeOf(archive(today).articles))
         scene
           .expect(Locator.text(caution))
           .toHaveCount(route._tag === 'info' ? 1 : 0)
