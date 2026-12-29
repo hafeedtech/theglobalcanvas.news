@@ -2236,11 +2236,15 @@ it.each([null, storageKey])(
 
 it('applies the selected section accent to the wordmark and restores the home accent', async () => {
   await mounted(async () => {
+    // The suffix always has the accent. The cursor leaves it while the
+    // wordmark is erased past the dot, so it cannot tell which accent is set.
     await dashboard('Mise en page')
     await click('Jade')
     await vi.waitFor(() =>
       expect(
-        root.querySelector('.site-head.jade .wordmark .underscore.brand-end'),
+        root.querySelector(
+          '.site-head.jade .wordmark .brand-end:not(.underscore)',
+        ),
       ).not.toBeNull(),
     )
     await pick('[role=combobox][aria-label="Page à personnaliser"]', 'Planète')
@@ -2252,18 +2256,24 @@ it('applies the selected section accent to the wordmark and restores the home ac
     await click('Rouge')
     await vi.waitFor(() =>
       expect(
-        root.querySelector('.site-head.red .wordmark .brand-end'),
+        root.querySelector(
+          '.site-head.red .wordmark .brand-end:not(.underscore)',
+        ),
       ).not.toBeNull(),
     )
     await click('Voir le journal')
     await vi.waitFor(() => expect(location.pathname).toBe('/rubrique/3'))
     expect(
-      root.querySelector('.site-head.red .wordmark .underscore.brand-end'),
+      root.querySelector(
+        '.site-head.red .wordmark .brand-end:not(.underscore)',
+      ),
     ).not.toBeNull()
     await click('La une · theglobalcanvas.news')
     await vi.waitFor(() =>
       expect(
-        root.querySelector('.site-head.jade .wordmark .underscore.brand-end'),
+        root.querySelector(
+          '.site-head.jade .wordmark .brand-end:not(.underscore)',
+        ),
       ).not.toBeNull(),
     )
   })

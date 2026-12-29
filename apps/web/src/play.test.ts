@@ -66,6 +66,48 @@ layer(
       }),
   )
   it.effect(
+    'donne au curseur l’encre du nom avant le point et l’accent après',
+    () =>
+      Effect.gen(function* () {
+        const p = yield* HtmlPlay.make(App, props)
+        const cursor = Locator.className('underscore')
+        const accent = Locator.and(cursor, Locator.className('brand-end'))
+        const name = BRAND.indexOf('.')
+        const erase = interval(Typewriter.Erasing({ length: 1 }))
+        const type = interval(Typewriter.Typing({ length: 1 }))
+        const header = HtmlLocator.role('link', { name: 'La une · ' + BRAND })
+        // Both wordmarks, at any length shown: `accented` of them in accent.
+        const expectCursors = (length: number, accented: 0 | 2) =>
+          Effect.gen(function* () {
+            yield* p
+              .expect(header)
+              .toHaveText('\u200b' + BRAND.slice(0, length))
+            yield* p.expect(cursor).toHaveCount(2)
+            yield* p.expect(accent).toHaveCount(accented)
+          })
+        yield* expectCursors(BRAND.length, 2)
+        yield* TestClock.adjust(interval(Typewriter.Idle()))
+        // Erased down to the dot, which is still shown: the accent stays.
+        for (let length = BRAND.length - 1; length > name; length--) {
+          yield* expectCursors(length, 2)
+          yield* TestClock.adjust(erase)
+        }
+        // The dot is gone: the cursor follows the name, down to nothing.
+        for (let length = name; length > 0; length--) {
+          yield* expectCursors(length, 0)
+          yield* TestClock.adjust(erase)
+        }
+        yield* expectCursors(0, 0)
+        yield* TestClock.adjust(interval(Typewriter.Empty()))
+        // Typed again: in ink up to the name, in accent from the dot on.
+        for (let length = 1; length < BRAND.length; length++) {
+          yield* expectCursors(length, length > name ? 2 : 0)
+          yield* TestClock.adjust(type)
+        }
+        yield* expectCursors(BRAND.length, 2)
+      }),
+  )
+  it.effect(
     'rejoue la frappe puis revient au journal et respecte la pause',
     () =>
       Effect.gen(function* () {
@@ -78,6 +120,17 @@ layer(
         // The first character appears immediately, then one per tick.
         yield* TestClock.adjust('310 millis')
         yield* p.expect(skip).toHaveText('\u200b' + BRAND.slice(0, 6))
+        // Its cursor has the ink of the name until the dot is typed.
+        const cursor = Locator.inside(intro, Locator.className('underscore'))
+        const accent = Locator.and(cursor, Locator.className('brand-end'))
+        yield* p.expect(cursor).toHaveCount(1)
+        yield* p.expect(accent).toHaveCount(0)
+        yield* TestClock.adjust(9 * interval(Typewriter.Typing({ length: 1 })))
+        yield* p.expect(skip).toHaveText('\u200b' + BRAND.slice(0, 15))
+        yield* p.expect(accent).toHaveCount(0)
+        yield* TestClock.adjust(interval(Typewriter.Typing({ length: 1 })))
+        yield* p.expect(skip).toHaveText('\u200b' + BRAND.slice(0, 16))
+        yield* p.expect(accent).toHaveCount(1)
         yield* TestClock.adjust('2 seconds')
         yield* p.expect(intro).toHaveCount(0)
         yield* p.expect(Locator.className('wordmark')).toHaveCount(2)

@@ -31,7 +31,13 @@ const word = <M>(h: Html.H<M>, frame: Typewriter.Typewriter) => {
             Math.max(visible, Typewriter.BRAND_NAME_LENGTH),
           ),
         ),
-      h.span.class('underscore', blink && 'cursor', 'brand-end'),
+      // The cursor takes the colour of what it follows: the accent after the
+      // dot, the ink of the name before it.
+      h.span.class(
+        'underscore',
+        blink && 'cursor',
+        visible > Typewriter.BRAND_NAME_LENGTH && 'brand-end',
+      ),
     )
 }
 
